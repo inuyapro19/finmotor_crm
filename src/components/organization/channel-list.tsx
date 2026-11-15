@@ -18,6 +18,7 @@ import { clsx } from "clsx";
 import { crmErrorMessage, crmFetch } from "@/lib/api/crm-fetch";
 import type { OrganizationChannel } from "@/lib/data/crm";
 import { MetaChannel } from "@/components/organization/meta-channel";
+import { TestConnection } from "@/components/organization/connection-checks";
 
 const CHANNEL_META: Record<
   string,
@@ -49,20 +50,26 @@ const CHANNEL_META: Record<
   },
 };
 
+// Canales con prueba de conexión contra la API del proveedor.
+const TESTABLE = new Set(["chileautos", "mercadolibre"]);
+
 export function ChannelList({
   organizationId,
   channels,
   metaGrant,
   metaError,
+  exclude = [],
 }: {
   organizationId: string;
   channels: OrganizationChannel[];
   metaGrant?: string;
   metaError?: boolean;
+  /** Canales que la página muestra en otra sección (p. ej. "meta" en Redes sociales). */
+  exclude?: string[];
 }) {
   return (
     <ul className="divide-y divide-[var(--border)]">
-      {channels.map((channel) => (
+      {channels.filter((channel) => !exclude.includes(channel.channel)).map((channel) => (
         channel.channel === "meta"
           ? <MetaChannel key="meta" grantId={metaGrant} oauthError={metaError} />
           : <ChannelRow key={channel.channel} organizationId={organizationId} channel={channel} />
@@ -150,6 +157,11 @@ function ChannelRow({
               {channel.sellerIdentifier}
               {channel.hasCredentials ? " · credenciales cargadas" : " · sin credenciales"}
             </p>
+          )}
+          {channel.enabled && TESTABLE.has(channel.channel) && (
+            <div className="mt-2">
+              <TestConnection path={`${channel.channel}/test`} />
+            </div>
           )}
         </div>
         {!isFinmotor && (

@@ -4,7 +4,7 @@ import { canManageTeam, requireCrmSession } from "@/lib/auth/session";
 import { getOrganization } from "@/lib/data/crm";
 import { Notice, PageHeader, Panel } from "@/components/ui/primitives";
 import { OrganizationForm } from "@/components/organization/organization-form";
-import { ChannelList } from "@/components/organization/channel-list";
+import Link from "next/link";
 import { OrganizationLogoUpload } from "@/components/organization/organization-logo-upload";
 
 /**
@@ -19,6 +19,10 @@ export default async function ProfilePage({ searchParams }: {
   const query = await searchParams;
   const session = await requireCrmSession();
   if (!canManageTeam(session.role)) redirect("/");
+  // Enlaces viejos del OAuth de Meta: la conexión se termina en Canales.
+  if (query.metaGrant || query.metaError) {
+    redirect(`/canales?${new URLSearchParams(Object.entries(query).filter(([, v]) => v) as [string, string][]).toString()}`);
+  }
 
   const organization = await getOrganization(session.dealership.id);
   if (!organization) {
@@ -53,9 +57,16 @@ export default async function ProfilePage({ searchParams }: {
           </Panel>
         </div>
 
-        <Panel title="Canales de publicación" subtitle="Dónde se muestra tu stock">
-          <ChannelList organizationId={organization.id} channels={organization.channels}
-            metaGrant={query.metaGrant} metaError={Boolean(query.metaError)} />
+        <Panel title="Canales e integraciones" subtitle="WhatsApp, redes sociales y portales">
+          <div className="space-y-2 p-4 text-sm">
+            <p className="text-[var(--muted-foreground)]">
+              WhatsApp, Facebook e Instagram, Chileautos, MercadoLibre y tu sitio web ahora se
+              administran en su propia sección, con prueba de conexión.
+            </p>
+            <Link href="/canales" className="inline-flex text-sm font-medium text-[var(--primary)] hover:underline">
+              Ir a Canales →
+            </Link>
+          </div>
         </Panel>
       </div>
     </>

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { crmFetch } from "@/lib/api/crm-fetch";
+import { TestConnection } from "@/components/organization/connection-checks";
 
 type Account = { id: string; page_name: string; instagram_id: string | null };
 type Page = { id: string; name: string; instagramId: string | null };
@@ -115,14 +116,18 @@ export function MetaChannel({ grantId, oauthError }: { grantId?: string; oauthEr
       </label>)}
       <button className={button} disabled={busy || selected.length === 0} onClick={() => act(async () => {
         await api("accounts", "POST", { grantId, pageIds: selected });
-        setPages([]); window.history.replaceState(null, "", "/perfil"); await refresh();
+        setPages([]); window.history.replaceState(null, "", "/canales"); await refresh();
       })}>Guardar páginas</button>
     </div>}
-    {accounts.map(account => <div key={account.id} className="flex items-center justify-between gap-3 text-xs">
-      <span>{account.page_name}{account.instagram_id ? " · Facebook e Instagram" : " · Facebook"}</span>
-      <button className={button} disabled={busy} onClick={() => act(async () => {
-        await api(`accounts/${account.id}`, "DELETE"); setAccountId(""); setPlatform("facebook"); await refresh();
-      })}>Desconectar</button>
+    {accounts.map(account => <div key={account.id} className="space-y-2 rounded-lg border border-[var(--border)] p-3 text-xs">
+      <div className="flex items-center justify-between gap-3">
+        <span className="font-medium">{account.page_name}{account.instagram_id ? " · Facebook e Instagram" : " · Facebook"}</span>
+        <button className={button} disabled={busy} onClick={() => act(async () => {
+          await api(`accounts/${account.id}`, "DELETE"); setAccountId(""); setPlatform("facebook"); await refresh();
+        })}>Desconectar</button>
+      </div>
+      {/* Verifica contra la API de Meta: permiso vigente, página e Instagram vinculado. */}
+      <TestConnection path={`meta/accounts/${account.id}/test`} />
     </div>)}
     {accounts.length > 0 && <form onSubmit={submit} className="space-y-3 rounded-lg border border-[var(--border)] p-3">
       <p className="text-sm font-medium">Preparar publicación</p>
