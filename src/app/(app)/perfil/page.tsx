@@ -56,6 +56,7 @@ export default async function ProfilePage({ searchParams }: {
   const requested = (query.metaGrant || query.metaError ? "meta" : query.tab) as Tab | undefined;
   const tab: Tab = requested && enabled.some((i) => i.key === requested) ? requested : "empresa";
   const href = (key: Tab) => (key === "empresa" ? "/perfil" : `/perfil?tab=${key}`);
+  const current = enabled.find((i) => i.key === tab);
 
   return (
     <>
@@ -74,6 +75,9 @@ export default async function ProfilePage({ searchParams }: {
               <Circle className="h-3.5 w-3.5 text-[var(--muted-foreground)]" />
             )}
             {TAB_TITLES[integration.key]}
+            {integration.environment === "sandbox" && (
+              <span className="rounded bg-amber-100 px-1.5 py-px text-[10px] font-semibold uppercase text-amber-800">Sandbox</span>
+            )}
           </TabLink>
         ))}
       </nav>
@@ -110,7 +114,12 @@ export default async function ProfilePage({ searchParams }: {
                     <Circle className="h-4 w-4 text-[var(--muted-foreground)]" />
                   )}
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium">{integration.label}</p>
+                    <p className="flex items-center gap-2 text-sm font-medium">
+                      {integration.label}
+                      {integration.enabled && integration.environment === "sandbox" && (
+                        <span className="rounded bg-amber-100 px-1.5 py-px text-[10px] font-semibold uppercase text-amber-800">Sandbox</span>
+                      )}
+                    </p>
                     <p className="text-xs text-[var(--muted-foreground)]">
                       {!integration.enabled
                         ? "No habilitada para tu automotora. Pídela a Finmotor."
@@ -130,6 +139,8 @@ export default async function ProfilePage({ searchParams }: {
           </Panel>
         </div>
       )}
+
+      {current && <ModeNotice integration={current} />}
 
       {tab === "whatsapp" && (
         <Panel title="WhatsApp Business" subtitle="El número de tu automotora: conversaciones y leads de tus clientes">
@@ -151,6 +162,23 @@ export default async function ProfilePage({ searchParams }: {
         </Panel>
       )}
     </>
+  );
+}
+
+function ModeNotice({ integration }: { integration: OrganizationIntegration }) {
+  if (integration.environment === "sandbox") {
+    return (
+      <div className="mb-4 rounded-[var(--radius-md)] border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">
+        <p className="font-semibold">Modo sandbox: estás probando, nada de esto llega a clientes reales.</p>
+        <p className="mt-0.5 text-xs">{integration.sandboxBehavior}</p>
+        <p className="mt-1 text-xs">Cuando todo funcione, pide a Finmotor pasar {integration.label} a producción.</p>
+      </div>
+    );
+  }
+  return (
+    <div className="mb-4 rounded-[var(--radius-md)] border border-green-200 bg-green-50 px-4 py-2.5 text-xs text-green-900" role="status">
+      <span className="font-semibold">Modo producción:</span> {integration.label} opera en vivo con tus clientes.
+    </div>
   );
 }
 

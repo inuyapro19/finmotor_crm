@@ -450,6 +450,9 @@ export type OrganizationIntegration = {
   label: string;
   description: string;
   enabled: boolean;
+  /** Modo que fijó el superadmin: sandbox (pruebas) o production (en vivo). */
+  environment: "sandbox" | "production";
+  sandboxBehavior: string;
   connected: boolean;
   detail: string | null;
   lastTestOk: boolean | null;
