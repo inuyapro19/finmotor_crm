@@ -17,6 +17,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown, Download, Search, X } from "lucide-rea
 import { EmptyState, Pill, StatCard } from "@/components/ui/primitives";
 import { fmtCLP, fmtDateTime, fmtPlate, timeAgo } from "@/lib/format";
 import { DEAL_STATUS, vehicleTitle, type DealStatus, type Side, type WholesaleDeal } from "@/lib/wholesale";
+import { NO_IMAGE_BG, NO_IMAGE_URL } from "@/lib/photos/no-image";
 
 const GRID_HEAD = "whitespace-nowrap border-b border-r border-[#203568] bg-[var(--fm-navy)] px-3 py-2.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-white";
 const GRID_CELL = "whitespace-nowrap border-b border-r border-[var(--border)] px-3 py-2.5 align-middle";
@@ -278,10 +279,10 @@ export function DealsTable({ deals, side }: { deals: WholesaleDeal[]; side: Side
                       <td className={GRID_CELL}>
                         <Link href={href} onClick={(e) => e.stopPropagation()} className="flex items-center gap-2.5">
                           <span className="h-10 w-14 shrink-0 overflow-hidden rounded-md bg-[var(--muted)]">
-                            {d.listing?.coverUrl && (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img src={d.listing.coverUrl} alt="" className="h-full w-full object-cover" />
-                            )}
+                            {/* Sin portada: "sin imagen" oficial. */}
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={d.listing?.coverUrl || NO_IMAGE_URL} alt="" className={`h-full w-full ${d.listing?.coverUrl ? "object-cover" : "object-contain"}`} style={d.listing?.coverUrl ? undefined : { background: NO_IMAGE_BG }} />
+
                           </span>
                           <span className="min-w-0">
                             <span className="block max-w-[200px] truncate text-sm font-semibold">{d.listing ? vehicleTitle(d.listing) : "Unidad"}</span>

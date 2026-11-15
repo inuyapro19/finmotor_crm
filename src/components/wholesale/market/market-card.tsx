@@ -10,8 +10,9 @@ import { ArrowRight, Calendar, Car, Cog, FileCheck2, Fuel, Gauge, MapPin, Messag
 
 import { QuickBid } from "@/components/wholesale/quick-bid";
 import { DEAL_STATUS, REPORT_TIER_LABEL, VEHICLE_TYPES, type WholesaleListing } from "@/lib/wholesale";
+import { NO_IMAGE_BG, NO_IMAGE_URL } from "@/lib/photos/no-image";
 
-const FALLBACK = "/vehicle-fallback-card.svg";
+const FALLBACK = NO_IMAGE_URL;
 
 function formatPrice(price: number | null) {
   return "$" + new Intl.NumberFormat("es-CL").format(price ?? 0);
@@ -39,6 +40,10 @@ export function MarketCard({ item, listView = false, canBuy = false }: { item: W
   const brandName = item.brand;
   const modelName = [item.model, item.versionName].filter(Boolean).join(" ");
   const imageUrl = safeImageUrl(item.coverUrl);
+  // Sin foto: "sin imagen" oficial completo (contain) sobre su mismo gris.
+  const isFallback = imageUrl === FALLBACK;
+  const imageFit = isFallback ? "object-contain" : "object-cover";
+  const imageBg = isFallback ? NO_IMAGE_BG : "var(--fm-ink-100)";
   const transmission = item.transmission === "Automatico" ? "Automático" : item.transmission;
   const vehicleTypeLabel = VEHICLE_TYPES.find(([v]) => v === item.vehicleType)?.[1] ?? null;
   const locationText = [item.locationCommune, item.locationRegion].filter(Boolean).join(", ");
@@ -52,10 +57,10 @@ export function MarketCard({ item, listView = false, canBuy = false }: { item: W
     return (
       <Link href={href} className="group block">
         <div className="fm-card flex transition-all duration-200 hover:-translate-y-px" style={{ boxShadow: "var(--fm-sh-xs)" }}>
-          <div className="relative w-48 shrink-0 overflow-hidden" style={{ background: "var(--fm-ink-100)" }}>
+          <div className="relative w-48 shrink-0 overflow-hidden" style={{ background: imageBg }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={imageUrl} alt={`${brandName} ${modelName}`}
-              className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
+              className={`absolute inset-0 h-full w-full ${imageFit} transition-transform duration-300 group-hover:scale-105`} />
             <div className="absolute left-2 top-2 flex flex-col items-start gap-1">
               <span className="fm-badge text-[10px] font-semibold shadow-sm" style={{ background: "var(--fm-green-600)", color: "var(--fm-white)" }}>
                 <FileCheck2 className="h-2.5 w-2.5" /> {reportLabel}
@@ -108,10 +113,10 @@ export function MarketCard({ item, listView = false, canBuy = false }: { item: W
     <Link href={href} className="group block">
       <div className="fm-card flex h-full flex-col transition-all duration-300 hover:-translate-y-1 hover:shadow-lg" style={{ boxShadow: "var(--fm-sh-xs)" }}>
         {/* Image */}
-        <div className="relative aspect-[16/10] overflow-hidden" style={{ background: "var(--fm-ink-100)" }}>
+        <div className="relative aspect-[16/10] overflow-hidden" style={{ background: imageBg }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={imageUrl} alt={`${brandName} ${modelName}`}
-            className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+            className={`absolute inset-0 h-full w-full ${imageFit} transition-transform duration-500 group-hover:scale-105`} />
           {/* Top-left badge */}
           <div className="absolute left-3 top-3">
             <span className="fm-badge text-[11px] font-semibold shadow-sm" style={{ background: "var(--fm-green-600)", color: "var(--fm-white)" }}>

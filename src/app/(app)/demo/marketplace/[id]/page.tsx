@@ -5,6 +5,7 @@ import { requireCrmSession } from "@/lib/auth/session";
 import { requireDemoFrontend } from "@/lib/demo";
 import { fmtCLP, fmtNumber } from "@/lib/format";
 import { DemoOfferPanel } from "@/components/demo/offer-panel";
+import { NO_IMAGE_URL } from "@/lib/photos/no-image";
 
 type Detail = { vehicle: { id: string; seller_id: string; status: string; brand: string; model: string; year: number; price: number; mileage: number; patent: string; description: string }; photos: { url: string }[] };
 
@@ -22,7 +23,7 @@ export default async function DemoVehiclePage({ params }: { params: Promise<{ id
     <h1 className="text-3xl font-bold">{vehicle.brand} {vehicle.model}</h1>
     <div className="grid gap-6 lg:grid-cols-2"><div className="space-y-4">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={data.photos[0]?.url || "/vehicle-fallback-card.svg"} alt={`${vehicle.brand} ${vehicle.model}`} className="aspect-[16/10] w-full rounded-xl object-cover" />
+      <img src={data.photos[0]?.url || NO_IMAGE_URL} alt={`${vehicle.brand} ${vehicle.model}`} className="aspect-[16/10] w-full rounded-xl object-cover" />
       <p>{vehicle.year} · {fmtNumber(vehicle.mileage)} km · {vehicle.patent}</p>
       <p className="text-2xl font-bold">{fmtCLP(vehicle.price)}</p><p>{vehicle.description}</p>
     </div><DemoOfferPanel vehicleId={vehicle.id} price={vehicle.price} disabledReason={

@@ -4,6 +4,7 @@ import { requireCrmSession } from "@/lib/auth/session";
 import { requireDemoFrontend, type DemoStatus } from "@/lib/demo";
 import { fmtCLP, fmtNumber } from "@/lib/format";
 import { ResetDemoPanel } from "@/components/demo/reset-panel";
+import { NO_IMAGE_URL } from "@/lib/photos/no-image";
 
 type Vehicle = { id: string; brand: string; model: string; year: number; price: number; mileage: number; vehicle_photos?: { url: string }[] };
 
@@ -30,7 +31,7 @@ export default async function DemoMarketplace({ searchParams }: { searchParams: 
     <p className="text-sm">{catalogue.total} vehículos visibles en este catálogo demo.</p>
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{catalogue.vehicles.map((vehicle) => <Link key={vehicle.id} href={`/demo/marketplace/${vehicle.id}`} className="overflow-hidden rounded-xl border bg-white">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={vehicle.vehicle_photos?.[0]?.url || "/vehicle-fallback-card.svg"} alt={`${vehicle.brand} ${vehicle.model}`} className="aspect-[16/10] w-full object-cover" />
+      <img src={vehicle.vehicle_photos?.[0]?.url || NO_IMAGE_URL} alt={`${vehicle.brand} ${vehicle.model}`} className="aspect-[16/10] w-full object-cover" />
       <div className="space-y-2 p-4"><h2 className="text-lg font-semibold">{vehicle.brand} {vehicle.model}</h2>
         <p className="text-sm">{vehicle.year} · {fmtNumber(vehicle.mileage)} km</p><p className="text-xl font-bold">{fmtCLP(vehicle.price)}</p></div>
     </Link>)}</div>

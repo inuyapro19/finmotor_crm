@@ -7,6 +7,7 @@ import { requireSupplierSession } from "@/lib/auth/supplier-session";
 import { fmtCLP, fmtNumber, fmtPlate, timeAgo } from "@/lib/format";
 import { ShareStockLink } from "@/components/wholesale/share-stock-link";
 import { LISTING_STATUS, supplierSlug, vehicleTitle, type SupplierLocation, type WholesaleListing } from "@/lib/wholesale";
+import { NO_IMAGE_BG, NO_IMAGE_URL } from "@/lib/photos/no-image";
 
 export default async function SupplierHome({ searchParams }: { searchParams: Promise<{ sucursal?: string }> }) {
   const session = await requireSupplierSession();
@@ -66,10 +67,9 @@ export default async function SupplierHome({ searchParams }: { searchParams: Pro
               <li key={item.id}>
                 <Link href={`/proveedor/vehiculos/${item.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-[var(--muted)]/50">
                   <div className="h-14 w-20 shrink-0 overflow-hidden rounded-[var(--radius-md)] bg-[var(--muted)]">
-                    {item.coverUrl && (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={item.coverUrl} alt="" className="h-full w-full object-cover" />
-                    )}
+                    {/* Sin portada: "sin imagen" oficial. */}
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={item.coverUrl || NO_IMAGE_URL} alt="" className={`h-full w-full ${item.coverUrl ? "object-cover" : "object-contain"}`} style={item.coverUrl ? undefined : { background: NO_IMAGE_BG }} />
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold">{vehicleTitle(item)}</p>

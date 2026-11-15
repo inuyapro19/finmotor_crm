@@ -42,6 +42,7 @@ import { CurrencyInput } from "@/components/ui/currency-input";
 import { Pill } from "@/components/ui/primitives";
 import { PrepurchaseVisitDialog } from "@/components/reports/prepurchase-visit-dialog";
 import { ReportShareAction } from "@/components/reports/report-share-action";
+import { NO_IMAGE_BG, NO_IMAGE_URL } from "@/lib/photos/no-image";
 
 type StockItem = {
   id: string;
@@ -1148,10 +1149,9 @@ function VehicleGallery({
               // eslint-disable-next-line @next/next/no-img-element
               <img src={currentPhoto.url} alt={`${vehicle.label}, foto ${activePhoto + 1}`} className="h-full w-full object-contain" />
             ) : (
-              <div className="text-center text-white/60">
-                <Images className="mx-auto h-10 w-10" />
-                <p className="mt-2 text-sm">Esta unidad todavía no tiene fotos.</p>
-              </div>
+              // Sin fotos: "sin imagen" oficial de Finmotor.
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={NO_IMAGE_URL} alt={`${vehicle.label}, sin imagen`} className="h-full w-full object-contain" style={{ background: NO_IMAGE_BG }} />
             )}
             {vehicle.photos.length > 1 && (
               <>

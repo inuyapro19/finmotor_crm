@@ -7,7 +7,8 @@
  * mayorista son URLs firmadas del bucket privado (no pasan por el optimizador de next/image).
  */
 import { useCallback, useEffect, useState } from "react";
-import { Car, ChevronLeft, ChevronRight, FileCheck2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, FileCheck2 } from "lucide-react";
+import { NO_IMAGE_BG, NO_IMAGE_URL } from "@/lib/photos/no-image";
 
 type Photo = { id?: string | number; url: string | null };
 
@@ -68,7 +69,7 @@ export function MarketGallery({ photos: rawPhotos, alt, year, badge }: Props) {
   return (
     <div>
       {/* Foto principal */}
-      <div className="group relative overflow-hidden rounded-2xl" style={{ background: "var(--fm-teal-600)", height: "clamp(220px, 50vw, 460px)" }}>
+      <div className="group relative overflow-hidden rounded-2xl" style={{ background: current?.url ? "var(--fm-teal-600)" : NO_IMAGE_BG, height: "clamp(220px, 50vw, 460px)" }}>
         {current?.url ? (
           photos.map((photo, i) =>
             mounted.has(i) ? (
@@ -83,11 +84,9 @@ export function MarketGallery({ photos: rawPhotos, alt, year, badge }: Props) {
             ) : null,
           )
         ) : (
-          <div className="flex h-full w-full flex-col items-center justify-center gap-2.5 text-center">
-            <Car className="h-12 w-12" style={{ color: "rgba(255,255,255,0.55)" }} />
-            <p className="text-sm font-medium" style={{ color: "rgba(255,255,255,0.85)" }}>Fotos en preparación</p>
-            <p className="text-xs" style={{ color: "rgba(255,255,255,0.45)" }}>El proveedor aún no sube fotos de esta unidad</p>
-          </div>
+          // Sin fotos: "sin imagen" oficial de Finmotor.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={NO_IMAGE_URL} alt={`${alt} — sin imagen`} className="h-full w-full object-contain" />
         )}
 
         {/* Badges superiores */}
