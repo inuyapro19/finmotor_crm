@@ -7,7 +7,7 @@ export async function GET(request: Request) {
   const auth = await requireCrmApiSession();
   if (!auth.ok) return auth.response;
   const url = new URL(request.url);
-  const target = new URL("/perfil", url.origin);
+  const target = new URL("/configuracion", url.origin);
   target.searchParams.set("metaError", "1");
   const code = url.searchParams.get("code");
   const state = url.searchParams.get("state");

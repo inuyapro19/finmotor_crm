@@ -116,7 +116,7 @@ export function MetaChannel({ grantId, oauthError }: { grantId?: string; oauthEr
       </label>)}
       <button className={button} disabled={busy || selected.length === 0} onClick={() => act(async () => {
         await api("accounts", "POST", { grantId, pageIds: selected });
-        setPages([]); window.history.replaceState(null, "", "/perfil?tab=meta"); await refresh();
+        setPages([]); window.history.replaceState(null, "", "/configuracion?tab=meta"); await refresh();
       })}>Guardar páginas</button>
     </div>}
     {accounts.map(account => <div key={account.id} className="space-y-2 rounded-lg border border-[var(--border)] p-3 text-xs">

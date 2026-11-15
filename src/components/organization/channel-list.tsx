@@ -67,7 +67,7 @@ export function ChannelList({
   metaError?: boolean;
   /** Canales que la página muestra en otra sección (p. ej. "meta" en Redes sociales). */
   exclude?: string[];
-  /** Muestra solo este canal (una pestaña por integración en Perfil y configuración). */
+  /** Muestra solo este canal (una pestaña por integración en Configuración). */
   only?: string;
 }) {
   return (

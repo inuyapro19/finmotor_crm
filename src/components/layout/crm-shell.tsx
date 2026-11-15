@@ -21,7 +21,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { clsx } from "clsx";
-import { Activity, ArrowRightLeft, BarChart3, Building2, Car, FileClock, History, Inbox, Landmark, LayoutGrid, Store, Users, Warehouse, Wrench } from "lucide-react";
+import { Activity, ArrowRightLeft, BarChart3, Building2, Car, FileClock, History, Inbox, Landmark, LayoutGrid, Store, Users, Warehouse, Wrench, Settings } from "lucide-react";
 
 import { CRM_ROLE_LABEL, canManageTeam, isDealershipAdmin, type CrmRole } from "@/lib/auth/roles";
 import {
@@ -92,7 +92,8 @@ function navGroups(role: CrmRole): NavGroup[] {
           ? [{ href: "/sucursales", label: "Sucursales", icon: Building2 }]
           : []),
         { href: "/equipo", label: "Equipo", icon: Users },
-        { href: "/perfil", label: "Perfil y configuración", icon: Store },
+        { href: "/perfil", label: "Perfil", icon: Store },
+        { href: "/configuracion", label: "Configuración", icon: Settings },
       ],
     });
   }
