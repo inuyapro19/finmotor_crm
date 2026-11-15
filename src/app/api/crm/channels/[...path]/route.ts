@@ -26,6 +26,7 @@ const messages: Record<string, string> = {
   meta_account_not_connected: "Esa página ya no está conectada.",
   demo_external_action_disabled: "En la demo no se conectan servicios externos.",
   insufficient_org_role: "Solo un administrador de la automotora puede gestionar canales.",
+  integration_not_enabled: "Esta integración no está habilitada para tu automotora. Pídela a Finmotor.",
 };
 
 async function proxy(request: Request, context: { params: Promise<{ path: string[] }> }) {

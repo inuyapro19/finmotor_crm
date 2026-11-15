@@ -40,6 +40,7 @@ export async function PUT(
       unknown_channel: "Ese canal no está disponible",
       seller_identifier_required: "Necesitas el identificador de vendedor del canal para activarlo",
       insufficient_org_role: "No tienes permiso para conectar canales",
+      integration_not_enabled: "Esta integración no está habilitada para tu automotora. Pídela a Finmotor.",
     };
     return NextResponse.json(
       { error: map[String(data?.detail)] || "No pudimos guardar el canal" },

@@ -444,6 +444,26 @@ export const getOrganization = cache(async function getOrganization(
   return data?.organization ?? null;
 });
 
+/** Integraciones que el superadmin habilitó para la automotora y su estado de conexión. */
+export type OrganizationIntegration = {
+  key: "whatsapp" | "meta" | "chileautos" | "mercadolibre" | "web_propia";
+  label: string;
+  description: string;
+  enabled: boolean;
+  connected: boolean;
+  detail: string | null;
+  lastTestOk: boolean | null;
+};
+
+export const getOrganizationIntegrations = cache(async function getOrganizationIntegrations(
+  orgId: string,
+): Promise<OrganizationIntegration[]> {
+  const data = await backendJsonOrNull<{ ok: boolean; integrations: OrganizationIntegration[] }>(
+    `/backoffice/organizations/${orgId}/integrations`,
+  );
+  return data?.integrations ?? [];
+});
+
 /** `priority` = Opportunity Priority Score del motor MIA-CRM (R-PRI-01): margen
  *  esperado por dia ajustado por vendedor, no antiguedad del lead. */
 export type LeadListSort = "priority" | "urgency" | "progress" | "value" | "recent";

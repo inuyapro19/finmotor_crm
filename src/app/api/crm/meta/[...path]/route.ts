@@ -17,6 +17,7 @@ const messages: Record<string, string> = {
   invalid_or_expired_meta_state: "La autorización venció. Vuelve a conectar tu cuenta.",
   social_idempotency_conflict: "Esta solicitud ya fue utilizada para otro contenido.",
   social_post_not_pending: "La publicación ya se está procesando o terminó.",
+  integration_not_enabled: "Esta integración no está habilitada para tu automotora. Pídela a Finmotor.",
 };
 
 async function proxy(request: Request, context: { params: Promise<{ path: string[] }> }) {

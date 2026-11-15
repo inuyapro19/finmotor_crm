@@ -1,30 +1,46 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
+import { CheckCircle2, Circle } from "lucide-react";
 
 import { canManageTeam, requireCrmSession } from "@/lib/auth/session";
-import { getOrganization } from "@/lib/data/crm";
+import { getOrganization, getOrganizationIntegrations, type OrganizationIntegration } from "@/lib/data/crm";
 import { Notice, PageHeader, Panel } from "@/components/ui/primitives";
 import { OrganizationForm } from "@/components/organization/organization-form";
-import Link from "next/link";
+import { ChannelList } from "@/components/organization/channel-list";
+import { MetaChannel } from "@/components/organization/meta-channel";
+import { WhatsAppChannel } from "@/components/organization/whatsapp-channel";
 import { OrganizationLogoUpload } from "@/components/organization/organization-logo-upload";
 
 /**
- * Perfil de la automotora: los datos de la empresa y los canales donde publica.
+ * Perfil y configuración de la automotora: datos de la empresa y, en pestañas, cada
+ * integración que el superadmin le habilitó (WhatsApp, Facebook e Instagram, Chileautos,
+ * MercadoLibre, sitio web). La automotora pega aquí sus propias credenciales y prueba la
+ * conexión. Las pestañas van por URL (?tab=) para que el OAuth de Meta vuelva a la suya.
  *
- * Los datos no son decorativos: alimentan el contrato de consignación (razón social, RUT,
- * representante legal, comisión por defecto). Hasta ahora no había forma de editarlos.
+ * Los datos de la empresa no son decorativos: alimentan el contrato de consignación (razón
+ * social, RUT, representante legal, comisión por defecto).
  */
+type Tab = "empresa" | OrganizationIntegration["key"];
+
+const TAB_TITLES: Record<OrganizationIntegration["key"], string> = {
+  whatsapp: "WhatsApp",
+  meta: "Facebook e Instagram",
+  chileautos: "Chileautos",
+  mercadolibre: "MercadoLibre",
+  web_propia: "Sitio web",
+};
+
 export default async function ProfilePage({ searchParams }: {
-  searchParams: Promise<{ metaGrant?: string; metaError?: string }>;
+  searchParams: Promise<{ tab?: string; metaGrant?: string; metaError?: string }>;
 }) {
   const query = await searchParams;
   const session = await requireCrmSession();
   if (!canManageTeam(session.role)) redirect("/");
-  // Enlaces viejos del OAuth de Meta: la conexión se termina en Canales.
-  if (query.metaGrant || query.metaError) {
-    redirect(`/canales?${new URLSearchParams(Object.entries(query).filter(([, v]) => v) as [string, string][]).toString()}`);
-  }
 
-  const organization = await getOrganization(session.dealership.id);
+  const [organization, integrations] = await Promise.all([
+    getOrganization(session.dealership.id),
+    getOrganizationIntegrations(session.dealership.id),
+  ]);
   if (!organization) {
     return (
       <Panel title="Perfil">
@@ -35,41 +51,120 @@ export default async function ProfilePage({ searchParams }: {
     );
   }
 
+  const enabled = integrations.filter((i) => i.enabled);
+  // La vuelta del OAuth de Meta trae metaGrant/metaError: abre directo esa pestaña.
+  const requested = (query.metaGrant || query.metaError ? "meta" : query.tab) as Tab | undefined;
+  const tab: Tab = requested && enabled.some((i) => i.key === requested) ? requested : "empresa";
+  const href = (key: Tab) => (key === "empresa" ? "/perfil" : `/perfil?tab=${key}`);
+
   return (
     <>
       <PageHeader
-        title="Perfil de la automotora"
-        subtitle="Datos de la empresa y canales donde publicas tu stock."
+        title="Perfil y configuración"
+        subtitle="Datos de tu automotora y las integraciones que tienes habilitadas."
       />
 
-      <div className="grid items-start gap-4 xl:grid-cols-2">
-        <div className="space-y-4">
-          <Panel title="Identidad visual" subtitle="Marca que aparece en los documentos operativos">
-            <div className="p-4">
-              <OrganizationLogoUpload organization={organization} />
-            </div>
-          </Panel>
+      <nav className="mb-4 flex flex-wrap gap-1.5 border-b border-[var(--border)] pb-2" aria-label="Secciones del perfil">
+        <TabLink href={href("empresa")} active={tab === "empresa"}>Empresa</TabLink>
+        {enabled.map((integration) => (
+          <TabLink key={integration.key} href={href(integration.key)} active={tab === integration.key}>
+            {integration.connected ? (
+              <CheckCircle2 className={`h-3.5 w-3.5 ${integration.lastTestOk === false ? "text-amber-600" : "text-green-600"}`} />
+            ) : (
+              <Circle className="h-3.5 w-3.5 text-[var(--muted-foreground)]" />
+            )}
+            {TAB_TITLES[integration.key]}
+          </TabLink>
+        ))}
+      </nav>
 
-          <Panel title="Datos de la empresa" subtitle="Se usan en contratos y documentos">
-            <div className="p-4">
-              <OrganizationForm organization={organization} />
-            </div>
+      {tab === "empresa" && (
+        <div className="grid items-start gap-4 xl:grid-cols-2">
+          <div className="space-y-4">
+            <Panel title="Identidad visual" subtitle="Marca que aparece en los documentos operativos">
+              <div className="p-4">
+                <OrganizationLogoUpload organization={organization} />
+              </div>
+            </Panel>
+            <Panel title="Datos de la empresa" subtitle="Se usan en contratos y documentos">
+              <div className="p-4">
+                <OrganizationForm organization={organization} />
+              </div>
+            </Panel>
+          </div>
+
+          <Panel title="Integraciones" subtitle="Habilitadas por Finmotor para tu automotora">
+            <ul className="divide-y divide-[var(--border)]">
+              <li className="flex items-center gap-3 px-4 py-3">
+                <CheckCircle2 className="h-4 w-4 text-green-600" />
+                <div className="flex-1">
+                  <p className="text-sm font-medium">Marketplace Finmotor</p>
+                  <p className="text-xs text-[var(--muted-foreground)]">Tu stock siempre está publicado en finmotor.cl.</p>
+                </div>
+              </li>
+              {integrations.map((integration) => (
+                <li key={integration.key} className="flex items-center gap-3 px-4 py-3">
+                  {integration.enabled && integration.connected ? (
+                    <CheckCircle2 className="h-4 w-4 text-green-600" />
+                  ) : (
+                    <Circle className="h-4 w-4 text-[var(--muted-foreground)]" />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium">{integration.label}</p>
+                    <p className="text-xs text-[var(--muted-foreground)]">
+                      {!integration.enabled
+                        ? "No habilitada para tu automotora. Pídela a Finmotor."
+                        : integration.connected
+                          ? `Conectada${integration.detail ? ` · ${integration.detail}` : ""}`
+                          : "Habilitada: falta conectar tus credenciales."}
+                    </p>
+                  </div>
+                  {integration.enabled && (
+                    <Link href={href(integration.key)} className="shrink-0 rounded-[var(--radius-md)] border border-[var(--border)] px-3 py-1.5 text-xs">
+                      {integration.connected ? "Configurar" : "Conectar"}
+                    </Link>
+                  )}
+                </li>
+              ))}
+            </ul>
           </Panel>
         </div>
+      )}
 
-        <Panel title="Canales e integraciones" subtitle="WhatsApp, redes sociales y portales">
-          <div className="space-y-2 p-4 text-sm">
-            <p className="text-[var(--muted-foreground)]">
-              WhatsApp, Facebook e Instagram, Chileautos, MercadoLibre y tu sitio web ahora se
-              administran en su propia sección, con prueba de conexión.
-            </p>
-            <Link href="/canales" className="inline-flex text-sm font-medium text-[var(--primary)] hover:underline">
-              Ir a Canales →
-            </Link>
-          </div>
+      {tab === "whatsapp" && (
+        <Panel title="WhatsApp Business" subtitle="El número de tu automotora: conversaciones y leads de tus clientes">
+          <WhatsAppChannel />
         </Panel>
-      </div>
+      )}
+
+      {tab === "meta" && (
+        <Panel title="Facebook e Instagram" subtitle="Publicaciones en tu página y leads de formularios de Meta Ads">
+          <ul>
+            <MetaChannel grantId={query.metaGrant} oauthError={Boolean(query.metaError)} />
+          </ul>
+        </Panel>
+      )}
+
+      {(tab === "chileautos" || tab === "mercadolibre" || tab === "web_propia") && (
+        <Panel title={TAB_TITLES[tab]} subtitle="Publicación de tu stock">
+          <ChannelList organizationId={organization.id} channels={organization.channels} only={tab} />
+        </Panel>
+      )}
     </>
+  );
+}
+
+function TabLink({ href, active, children }: { href: string; active: boolean; children: React.ReactNode }) {
+  return (
+    <Link
+      href={href}
+      aria-current={active ? "page" : undefined}
+      className={`inline-flex items-center gap-1.5 rounded-[var(--radius-md)] px-3 py-1.5 text-sm transition-colors ${
+        active ? "bg-[var(--primary)] font-medium text-white" : "text-[var(--muted-foreground)] hover:bg-[var(--muted)]"
+      }`}
+    >
+      {children}
+    </Link>
   );
 }
 

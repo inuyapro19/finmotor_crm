@@ -59,6 +59,7 @@ export function ChannelList({
   metaGrant,
   metaError,
   exclude = [],
+  only,
 }: {
   organizationId: string;
   channels: OrganizationChannel[];
@@ -66,10 +67,12 @@ export function ChannelList({
   metaError?: boolean;
   /** Canales que la página muestra en otra sección (p. ej. "meta" en Redes sociales). */
   exclude?: string[];
+  /** Muestra solo este canal (una pestaña por integración en Perfil y configuración). */
+  only?: string;
 }) {
   return (
     <ul className="divide-y divide-[var(--border)]">
-      {channels.filter((channel) => !exclude.includes(channel.channel)).map((channel) => (
+      {channels.filter((channel) => (only ? channel.channel === only : !exclude.includes(channel.channel))).map((channel) => (
         channel.channel === "meta"
           ? <MetaChannel key="meta" grantId={metaGrant} oauthError={metaError} />
           : <ChannelRow key={channel.channel} organizationId={organizationId} channel={channel} />
