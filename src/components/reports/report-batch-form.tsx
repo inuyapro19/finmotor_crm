@@ -5,13 +5,13 @@ import Link from "next/link";
 import { CheckCircle2, FileCheck2, Gauge, LoaderCircle } from "lucide-react";
 import { toast } from "sonner";
 
+import { ReportTypePicker } from "@/components/reports/report-type-picker";
 import { Notice, Panel } from "@/components/ui/primitives";
 import { crmErrorMessage, crmFetch } from "@/lib/api/crm-fetch";
 import type { ReportType } from "@/lib/data/crm";
+import { REPORT_TOKEN_COST as TOKEN_COST } from "@/lib/report-pricing";
 
-const TOKEN_COST: Record<ReportType, number> = { standard: 1, premium: 2 };
-
-function parsePlates(value: string) {
+export function parsePlates(value: string) {
   const candidates = value.split(/\r?\n|[,;\t]+/);
   const normalized = candidates
     .map((plate) => plate.trim().toUpperCase().replace(/[^A-Z0-9]/g, ""))
@@ -30,7 +30,7 @@ export function ReportBatchForm({
   canRequest: boolean;
   /** Saldo de tokens; null si no se pudo cargar (el backend igual valida al enviar). */
   tokenBalance: number | null;
-  /** Prepago: sin saldo suficiente no se puede enviar el lote. */
+  /** Prepago: sin saldo suficiente no se puede enviar el lote. Mensual: se factura al ciclo. */
   prepaid: boolean;
 }) {
   const [rawPlates, setRawPlates] = useState("");
@@ -156,27 +156,12 @@ export function ReportBatchForm({
             </div>
           )}
 
-          <fieldset>
-            <legend className="mb-2 text-xs font-medium">Tipo para todo el lote</legend>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <ReportTypeOption
-                type="standard"
-                selected={reportType === "standard"}
-                onSelect={setReportType}
-                disabled={!canRequest || submitting}
-                label="Estándar"
-                description="1 token por informe"
-              />
-              <ReportTypeOption
-                type="premium"
-                selected={reportType === "premium"}
-                onSelect={setReportType}
-                disabled={!canRequest || submitting}
-                label="Premium"
-                description="2 tokens por informe"
-              />
-            </div>
-          </fieldset>
+          <ReportTypePicker
+            value={reportType}
+            onChange={setReportType}
+            prepaid={prepaid}
+            disabled={!canRequest || submitting}
+          />
 
           <button
             type="submit"
@@ -231,7 +216,8 @@ export function ReportBatchForm({
               </p>
             ) : (
               <p className="text-[11px] leading-relaxed text-[var(--muted-foreground)]">
-                Se usan primero los tokens de tu saldo; el resto se factura a fin de mes según tu tarifa.
+                Se usan primero los tokens de tu saldo; el resto se factura al cierre del ciclo según tu tarifa
+                (por defecto estándar $5.990 y premium $6.990).
               </p>
             )}
           </div>
@@ -255,43 +241,5 @@ export function ReportBatchForm({
         )}
       </div>
     </div>
-  );
-}
-
-function ReportTypeOption({
-  type,
-  selected,
-  onSelect,
-  disabled,
-  label,
-  description,
-}: {
-  type: ReportType;
-  selected: boolean;
-  onSelect: (type: ReportType) => void;
-  disabled: boolean;
-  label: string;
-  description: string;
-}) {
-  return (
-    <label
-      className={`flex cursor-pointer items-center gap-3 rounded-[var(--radius-md)] border p-3 transition-colors ${
-        selected ? "border-[var(--primary)] bg-[var(--accent)]/60" : "border-[var(--border)]"
-      } ${disabled ? "cursor-not-allowed opacity-60" : "hover:border-[var(--primary)]/50"}`}
-    >
-      <input
-        type="radio"
-        name="reportType"
-        value={type}
-        checked={selected}
-        onChange={() => onSelect(type)}
-        disabled={disabled}
-        className="h-4 w-4 accent-[var(--primary)]"
-      />
-      <span>
-        <span className="block text-sm font-semibold">{label}</span>
-        <span className="block text-xs text-[var(--muted-foreground)]">{description}</span>
-      </span>
-    </label>
   );
 }

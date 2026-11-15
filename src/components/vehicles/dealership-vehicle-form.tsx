@@ -5,17 +5,20 @@ import { commissionError, type CommissionType } from "@/lib/commission";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Building2, Car, ClipboardCheck, FileText, KeyRound, Loader2, MapPin, PackageCheck, Search, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 
 import { FormField, fieldInputClass } from "@/components/ui/form-dialog";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { Notice, Panel } from "@/components/ui/primitives";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { VehiclePhotoUpload, type PhotoItem } from "@/components/vehicles/vehicle-photo-upload";
 import { VehiclePreparationCard } from "@/components/vehicles/vehicle-preparation-card";
 import { crmErrorMessage, crmFetch } from "@/lib/api/crm-fetch";
 import type { Acquisition, OrganizationLocation, VehicleDetail, VehiclePreparation } from "@/lib/data/crm";
 import { deleteVehiclePhoto, saveVehiclePhotoOrder, uploadAndRegisterPhotos } from "@/lib/photos/upload";
+import { matchBrand, matchModel, type Taxonomy } from "@/lib/vehicles/taxonomy";
 
 
 const KINDS = [
@@ -129,6 +132,9 @@ type FormState = {
   patent: string;
   brand: string;
   model: string;
+  /** Ids del catálogo; null = texto fuera de catálogo (el backend igual intenta resolverlo). */
+  brandId: string | null;
+  modelId: string | null;
   year: string;
   vehicleType: string;
   fuelType: string;
@@ -196,6 +202,8 @@ function initialState(
     patent: vehicle?.patent ?? acquisition?.plate ?? "",
     brand: vehicle?.brand ?? acquisition?.brand ?? "",
     model: vehicle?.model ?? acquisition?.model ?? "",
+    brandId: null,
+    modelId: null,
     year: vehicle?.year ? String(vehicle.year) : acquisition?.year ? String(acquisition.year) : "",
     vehicleType: vehicle?.vehicleType ?? "car",
     fuelType: normalizeFuel(vehicle?.fuelType),
@@ -254,6 +262,33 @@ export function DealershipVehicleForm({
   const [form, setForm] = useState<FormState>(() => initialState(vehicle, acquisition, locations));
   const [lookingUp, setLookingUp] = useState(false);
   const [lookupDone, setLookupDone] = useState(false);
+  const [taxonomy, setTaxonomy] = useState<Taxonomy | null>(null);
+
+  // Catálogo de marcas/modelos para los selectores. Al llegar, enlaza el texto que ya traía
+  // la unidad (edición o captación) con su id del catálogo.
+  useEffect(() => {
+    let cancelled = false;
+    crmFetch("/api/crm/taxonomy")
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data: Taxonomy | null) => {
+        if (cancelled || !data?.brands) return;
+        setTaxonomy(data);
+        setForm((current) => {
+          if (current.brandId) return current;
+          const brand = matchBrand(current.brand, data.brands);
+          if (!brand) return current;
+          const model = matchModel(current.model, brand.id, data.models);
+          return { ...current, brandId: brand.id, modelId: model?.id ?? null };
+        });
+      })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+  }, []);
+
+  const brandModels = useMemo(
+    () => (taxonomy && form.brandId ? taxonomy.models.filter((model) => model.brandId === form.brandId) : []),
+    [taxonomy, form.brandId],
+  );
   const [saving, setSaving] = useState(false);
   const [activeTab, setActiveTab] = useState<FormTab>("vehicle");
   // Fotos guardadas + nuevas en el orden final que verá el comprador (la primera es la portada).
@@ -313,11 +348,24 @@ export function DealershipVehicleForm({
         return;
       }
       const result = data.vehicle as Record<string, string | number | null>;
+      // La patente trae texto ("KIA MOTORS", "4008 ALLURE"): se busca en el catálogo por
+      // nombre y se guarda el id; si no calza, queda el texto y se avisa.
+      const brandText = String(result.brand ?? form.brand);
+      const modelText = String(result.model ?? form.model);
+      const brandHit = taxonomy ? matchBrand(brandText, taxonomy.brands) : null;
+      const modelHit = taxonomy && brandHit ? matchModel(modelText, brandHit.id, taxonomy.models) : null;
+      if (taxonomy && (!brandHit || !modelHit)) {
+        toast.info(`${!brandHit ? "La marca" : "El modelo"} de la patente no está en el catálogo. Revísalo y elígelo de la lista si corresponde.`);
+      }
       setForm((current) => ({
         ...current,
         patent: plate,
-        brand: String(result.brand ?? current.brand),
-        model: String(result.model ?? current.model),
+        brand: brandHit?.name ?? brandText,
+        brandId: brandHit?.id ?? null,
+        // El modelo del catálogo ("4008") pierde la versión ("ALLURE"): se conserva el texto
+        // completo de la patente y el id viaja por detrás.
+        model: modelText,
+        modelId: modelHit?.id ?? null,
         year: result.year ? String(result.year) : current.year,
         vehicleType: String(result.vehicle_type ?? current.vehicleType),
         fuelType: normalizeFuel(result.fuel_type ? String(result.fuel_type) : current.fuelType),
@@ -395,6 +443,8 @@ export function DealershipVehicleForm({
         patent: form.patent,
         brand: form.brand.trim(),
         model: form.model.trim(),
+        brandId: form.brandId ?? undefined,
+        modelId: form.modelId ?? undefined,
         year: Number(form.year),
         price: Number(form.salePrice),
         mileage: asNumber(form.mileage),
@@ -631,8 +681,32 @@ export function DealershipVehicleForm({
               {lookingUp && <p role="status" className="text-xs text-[var(--muted-foreground)]">SimpleCar suele responder entre 1 y 2 segundos.</p>}
 
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                <FormField label="Marca" required><input value={form.brand} onChange={(e) => update("brand", e.target.value)} className={fieldInputClass} /></FormField>
-                <FormField label="Modelo" required><input value={form.model} onChange={(e) => update("model", e.target.value)} className={fieldInputClass} /></FormField>
+                <FormField label="Marca" required>
+                  <SearchableSelect
+                    value={form.brand}
+                    selectedId={form.brandId}
+                    options={taxonomy?.brands ?? []}
+                    placeholder={taxonomy ? "Busca la marca" : "Cargando marcas..."}
+                    allowCustom
+                    onChange={({ id, name }) => setForm((current) => (
+                      id === current.brandId && name === current.brand
+                        ? current
+                        : { ...current, brand: name, brandId: id, model: "", modelId: null }
+                    ))}
+                  />
+                </FormField>
+                <FormField label="Modelo" required>
+                  <SearchableSelect
+                    value={form.model}
+                    selectedId={form.modelId}
+                    options={brandModels}
+                    placeholder={form.brand ? "Busca el modelo" : "Elige primero la marca"}
+                    disabled={!form.brand}
+                    allowCustom
+                    emptyHint="Escribe el modelo"
+                    onChange={({ id, name }) => setForm((current) => ({ ...current, model: name, modelId: id }))}
+                  />
+                </FormField>
                 <FormField label="Año" required><input type="number" value={form.year} onChange={(e) => update("year", e.target.value)} className={fieldInputClass} /></FormField>
                 <FormField label="Tipo"><select value={form.vehicleType} onChange={(e) => update("vehicleType", e.target.value)} className={fieldInputClass}>{VEHICLE_TYPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></FormField>
                 <FormField label="Combustible"><select value={form.fuelType} onChange={(e) => update("fuelType", e.target.value)} className={fieldInputClass}><option value="">Sin especificar</option>{FUELS.map((value) => <option key={value}>{value}</option>)}</select></FormField>
@@ -678,10 +752,10 @@ export function DealershipVehicleForm({
               <FormField label="Domicilio"><input value={form.ownerAddress} onChange={(e) => update("ownerAddress", e.target.value)} className={fieldInputClass} /></FormField>
 
               <div className="grid gap-3 sm:grid-cols-2">
-                {isPurchase && <FormField label="Precio de compra (CLP)" required><input type="number" min={0} value={form.purchasePrice} onChange={(e) => update("purchasePrice", e.target.value)} className={fieldInputClass} /></FormField>}
-                {isConsignment && <FormField label="Precio mínimo autorizado" required><input type="number" min={0} value={form.minPrice} onChange={(e) => update("minPrice", e.target.value)} className={fieldInputClass} /></FormField>}
+                {isPurchase && <FormField label="Precio de compra (CLP)" required><CurrencyInput value={form.purchasePrice ? Number(form.purchasePrice) : null} onChange={(value) => update("purchasePrice", value == null ? "" : String(value))} /></FormField>}
+                {isConsignment && <FormField label="Precio mínimo autorizado" required><CurrencyInput value={form.minPrice ? Number(form.minPrice) : null} onChange={(value) => update("minPrice", value == null ? "" : String(value))} /></FormField>}
                 {isConsignment && <CommissionInput type={form.commissionType} value={form.commissionPct} onTypeChange={(type) => setForm((current) => ({ ...current, commissionType: type, commissionPct: "" }))} onChange={(value) => update("commissionPct", value)} required />}
-                {form.kind === "trade_in" && <FormField label="Valor asignado (CLP)" required><input type="number" min={0} value={form.minPrice} onChange={(e) => update("minPrice", e.target.value)} className={fieldInputClass} /></FormField>}
+                {form.kind === "trade_in" && <FormField label="Valor asignado (CLP)" required><CurrencyInput value={form.minPrice ? Number(form.minPrice) : null} onChange={(value) => update("minPrice", value == null ? "" : String(value))} /></FormField>}
                 {isConsignment && <FormField label="Inicio del mandato"><input type="date" value={form.startsAt} onChange={(e) => update("startsAt", e.target.value)} className={fieldInputClass} /></FormField>}
                 {isConsignment && <FormField label="Vencimiento del mandato"><input type="date" value={form.endsAt} onChange={(e) => update("endsAt", e.target.value)} className={fieldInputClass} /></FormField>}
               </div>
@@ -712,7 +786,7 @@ export function DealershipVehicleForm({
                   <Notice tone="warn"><Link href="/perfil">Crea una sucursal activa en Configuración antes de ingresar el vehículo.</Link></Notice>
                 )}
               </div>
-              <FormField label="Precio de venta (CLP)" required><input type="number" min={1} value={form.salePrice} onChange={(e) => update("salePrice", e.target.value)} className={fieldInputClass} /></FormField>
+              <FormField label="Precio de venta (CLP)" required><CurrencyInput value={form.salePrice ? Number(form.salePrice) : null} onChange={(value) => update("salePrice", value == null ? "" : String(value))} /></FormField>
               <FormField label="Estado"><select value={form.status} onChange={(e) => update("status", e.target.value)} className={fieldInputClass}>{STATUSES.map((status) => <option key={status.value} value={status.value}>{status.label}</option>)}</select></FormField>
               <label className={`flex cursor-pointer items-center gap-3 rounded-lg border p-3 ${form.financingAvailable ? "border-[var(--primary)] bg-[var(--accent)]" : "border-[var(--border)] bg-white"}`}>
                 <input type="checkbox" checked={form.financingAvailable} onChange={(e) => update("financingAvailable", e.target.checked)} className="h-4 w-4 accent-[var(--primary)]" />

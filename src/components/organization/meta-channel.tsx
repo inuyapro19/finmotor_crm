@@ -1,0 +1,165 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import { crmFetch } from "@/lib/api/crm-fetch";
+
+type Account = { id: string; page_name: string; instagram_id: string | null };
+type Page = { id: string; name: string; instagramId: string | null };
+type Post = { id: string; platform: string; status: string; payload: { message: string }; external_id: string | null };
+type LeadEvent = { id: string; leadgen_id: string; status: string };
+const input = "w-full rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-sm";
+const button = "rounded-[var(--radius-md)] border border-[var(--border)] px-3 py-2 text-xs disabled:opacity-50";
+const status: Record<string, string> = {
+  pending: "Programada", sending: "Enviando", published: "Publicada", failed: "Falló",
+  uncertain: "Revisar en la red social antes de volver a publicar", cancelled: "Cancelada",
+};
+
+async function api(path: string, method = "GET", body?: unknown) {
+  const response = await crmFetch(`/api/crm/meta/${path}`, {
+    method, headers: { "Content-Type": "application/json" },
+    ...(method === "POST" ? { body: JSON.stringify(body ?? {}) } : {}),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || "No pudimos consultar Meta.");
+  return data;
+}
+
+export function MetaChannel({ grantId, oauthError }: { grantId?: string; oauthError?: boolean }) {
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [posts, setPosts] = useState<Post[]>([]);
+  const [events, setEvents] = useState<LeadEvent[]>([]);
+  const [pages, setPages] = useState<Page[]>([]);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [configured, setConfigured] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [accountId, setAccountId] = useState("");
+  const [platform, setPlatform] = useState("facebook");
+  const [message, setMessage] = useState("");
+  const [imageUrl, setImageUrl] = useState("");
+  const [scheduledAt, setScheduledAt] = useState("");
+  const requestKey = useRef<{ fingerprint: string; key: string } | null>(null);
+
+  const refresh = useCallback(async () => {
+    const [connection, publication, leads] = await Promise.all([
+      api("accounts"), api("posts"), api("lead-events"),
+    ]);
+    setAccounts(connection.accounts);
+    setConfigured(connection.configured);
+    setPosts(publication.posts);
+    setEvents(leads.events);
+    setError("");
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      try {
+        await refresh();
+        if (grantId) {
+          const grant = await api(`grants/${encodeURIComponent(grantId)}`);
+          if (active) setPages(grant.pages);
+        }
+      } catch (err) { if (active) setError(err instanceof Error ? err.message : "No pudimos consultar Meta."); }
+      finally { if (active) setLoading(false); }
+    }
+    void load();
+    return () => { active = false; };
+  }, [grantId, refresh]);
+
+  async function act(fn: () => Promise<void>) {
+    setBusy(true);
+    setError("");
+    try { await fn(); }
+    catch (err) { setError(err instanceof Error ? err.message : "No pudimos completar la operación."); }
+    finally { setBusy(false); }
+  }
+
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    await act(async () => {
+      const body = { accountId: accountId || accounts[0]?.id, platform, message,
+        imageUrl: imageUrl || null, scheduledAt: scheduledAt ? new Date(scheduledAt).toISOString() : null };
+      const fingerprint = JSON.stringify(body);
+      if (requestKey.current?.fingerprint !== fingerprint) {
+        requestKey.current = { fingerprint, key: crypto.randomUUID() };
+      }
+      await api("posts", "POST", { ...body, idempotencyKey: requestKey.current.key });
+      requestKey.current = null;
+      setMessage(""); setImageUrl(""); setScheduledAt("");
+      toast.success("Publicación agregada a la cola.");
+      await refresh();
+    });
+  }
+
+  return <li className="space-y-3 px-4 py-4">
+    <div className="flex flex-wrap items-start justify-between gap-3">
+      <div><p className="text-sm font-medium">Facebook e Instagram</p>
+        <p className="mt-1 text-xs text-[var(--muted-foreground)]">Publicaciones y leads de formularios de Meta Ads.</p></div>
+      <button className={button} disabled={busy || loading || !configured} onClick={() => act(async () => {
+        const data = await api("connect", "POST"); window.location.assign(data.authorizationUrl);
+      })}>Conectar con Meta</button>
+    </div>
+    {loading && <p className="text-xs" role="status">Cargando conexión…</p>}
+    {!loading && !configured && <p className="text-xs text-[var(--muted-foreground)]">La conexión con Meta está pendiente de configuración en Finmotor.</p>}
+    {oauthError && <p className="text-xs text-red-700" role="alert">No se completó la autorización. Vuelve a conectar con Meta.</p>}
+    {error && <p className="text-xs text-red-700" role="alert">{error}</p>}
+    {pages.length > 0 && <div className="space-y-2 rounded-lg border border-[var(--border)] p-3">
+      <p className="text-sm font-medium">Elige las páginas de esta automotora</p>
+      {pages.map(page => <label key={page.id} className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={selected.includes(page.id)} onChange={event => setSelected(current =>
+          event.target.checked ? [...current, page.id] : current.filter(id => id !== page.id))} />
+        {page.name}{page.instagramId ? " · Instagram conectado" : ""}
+      </label>)}
+      <button className={button} disabled={busy || selected.length === 0} onClick={() => act(async () => {
+        await api("accounts", "POST", { grantId, pageIds: selected });
+        setPages([]); window.history.replaceState(null, "", "/perfil"); await refresh();
+      })}>Guardar páginas</button>
+    </div>}
+    {accounts.map(account => <div key={account.id} className="flex items-center justify-between gap-3 text-xs">
+      <span>{account.page_name}{account.instagram_id ? " · Facebook e Instagram" : " · Facebook"}</span>
+      <button className={button} disabled={busy} onClick={() => act(async () => {
+        await api(`accounts/${account.id}`, "DELETE"); setAccountId(""); setPlatform("facebook"); await refresh();
+      })}>Desconectar</button>
+    </div>)}
+    {accounts.length > 0 && <form onSubmit={submit} className="space-y-3 rounded-lg border border-[var(--border)] p-3">
+      <p className="text-sm font-medium">Preparar publicación</p>
+      <label className="block space-y-1 text-xs">Página
+        <select className={input} value={accountId || accounts[0].id} onChange={e => { setAccountId(e.target.value); setPlatform("facebook"); }}>
+          {accounts.map(account => <option key={account.id} value={account.id}>{account.page_name}</option>)}
+        </select></label>
+      <label className="block space-y-1 text-xs">Red social
+        <select className={input} value={platform} onChange={e => setPlatform(e.target.value)}>
+          <option value="facebook">Facebook</option>
+          <option value="instagram" disabled={!accounts.find(a => a.id === (accountId || accounts[0].id))?.instagram_id}>Instagram</option>
+        </select></label>
+      <label className="block space-y-1 text-xs">Texto
+        <textarea className={input} value={message} onChange={e => setMessage(e.target.value)} required maxLength={2200} rows={3} /></label>
+      <label className="block space-y-1 text-xs">Enlace público de la imagen {platform === "instagram" ? "(JPEG obligatorio)" : "(opcional)"}
+        <input className={input} type="url" pattern="https://.*" value={imageUrl} onChange={e => setImageUrl(e.target.value)} required={platform === "instagram"} /></label>
+      <label className="block space-y-1 text-xs">Programar (opcional, hora de este equipo)
+        <input className={input} type="datetime-local" value={scheduledAt} onChange={e => setScheduledAt(e.target.value)} /></label>
+      <button className={button} type="submit" disabled={busy || !configured}>Agregar a publicaciones</button>
+    </form>}
+    {(posts.length > 0 || events.length > 0) && <div className="space-y-2">
+      <div className="flex items-center justify-between"><p className="text-xs font-medium">Actividad reciente</p>
+        <button className={button} disabled={busy} onClick={() => act(refresh)}>Actualizar</button></div>
+      {posts.slice(0, 10).map(post => <div key={post.id} className="space-y-1 border-t border-[var(--border)] py-2 text-xs">
+        <p className="line-clamp-2">{post.payload.message}</p>
+        <p className="text-[var(--muted-foreground)]">{post.platform} · {status[post.status] ?? post.status}</p>
+        {post.status === "pending" && <button className={button} disabled={busy} onClick={() => act(async () => {
+          await api(`posts/${post.id}`, "DELETE"); await refresh();
+        })}>Cancelar</button>}
+      </div>)}
+      <p className="text-xs text-[var(--muted-foreground)]">Leads recibidos: {events.filter(e => e.status === "done").length} de los últimos {events.length} eventos.</p>
+      {events.filter(e => e.status === "failed").map(event => <div key={event.id} className="flex items-center justify-between gap-2 text-xs">
+        <span>Lead {event.leadgen_id}: requiere revisión</span>
+        <button className={button} disabled={busy} onClick={() => act(async () => {
+          await api(`lead-events/${event.id}/retry`, "POST"); await refresh();
+        })}>Reintentar</button>
+      </div>)}
+    </div>}
+  </li>;
+}

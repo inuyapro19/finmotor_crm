@@ -15,6 +15,7 @@ import { Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
 
 import { DeleteButton, FormDialog, FormField, fieldInputClass } from "@/components/ui/form-dialog";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { crmErrorMessage, crmFetch } from "@/lib/api/crm-fetch";
 import type { VehicleRow } from "@/lib/data/crm";
 
@@ -222,13 +223,10 @@ export function VehicleActions({
             />
           </FormField>
           <FormField label="Precio (CLP)" required={!isEdit}>
-            <input
-              type="number"
-              inputMode="numeric"
-              value={form.price}
-              onChange={(e) => update("price", e.target.value)}
-              className={fieldInputClass}
-              placeholder="9990000"
+            <CurrencyInput
+              value={form.price ? Number(form.price) : null}
+              onChange={(value) => update("price", value == null ? "" : String(value))}
+              placeholder="9.990.000"
             />
           </FormField>
           <FormField label="Kilometraje">

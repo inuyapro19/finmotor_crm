@@ -45,6 +45,13 @@ export async function POST(request: Request) {
 
   // Contraseña temporal de una invitación: el backend no abre sesión y entrega un token de un
   // solo uso (15 min) para crear la definitiva en /restablecer-clave.
+  // El backend limita los intentos por cuenta (10 cada 15 min) contra la fuerza bruta.
+  if (upstream.status === 429) {
+    return NextResponse.json(
+      { error: "Demasiados intentos de inicio de sesión. Espera 15 minutos o recupera tu contraseña." },
+      { status: 429, headers: { "Retry-After": "900", "Cache-Control": "no-store" } },
+    );
+  }
   if (upstream.status === 403 && data?.detail === "password_change_required" && data?.resetToken) {
     return NextResponse.json(
       { passwordChangeRequired: true, resetToken: data.resetToken },

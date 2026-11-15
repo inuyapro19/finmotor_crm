@@ -37,7 +37,36 @@ type ApiInit = Omit<RequestInit, "headers"> & {
   internal?: boolean;
 };
 
+const UNSAFE_PATH_CHARS = /[\#\u0000-\u001f\u007f]/;
+const UNSAFE_SEGMENT_CHARS = /[/\?#\u0000-\u001f\u007f]/;
+
+/**
+ * `path` lleva IDs que vienen del usuario. `fetch` normaliza `..`, `.`, `\` y sus formas
+ * codificadas (`%2e%2e`), y `encodeURIComponent` NO codifica los puntos: sin esta verificación un
+ * ID como `..` redirigiría la llamada —que viaja con la clave de servicio del BFF— a otro endpoint.
+ */
+export function isSafeBackendPath(path: string): boolean {
+  if (!path.startsWith("/") || path.startsWith("//") || UNSAFE_PATH_CHARS.test(path)) return false;
+  for (const segment of path.split("?")[0].split("/").slice(1)) {
+    let decoded: string;
+    try {
+      decoded = decodeURIComponent(segment);
+    } catch {
+      return false;
+    }
+    if (decoded === "." || decoded === ".." || UNSAFE_SEGMENT_CHARS.test(decoded)) return false;
+  }
+  return true;
+}
+
 export async function apiFetch(path: string, init: ApiInit = {}): Promise<Response> {
+  if (!isSafeBackendPath(path)) {
+    console.warn("api_fetch_unsafe_path_rejected");
+    return new Response(JSON.stringify({ detail: "invalid_path" }), {
+      status: 400,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
   const headers: Record<string, string> = {
     "X-Finmotor-Service-Key": SERVICE_KEY,
     ...(init.headers || {}),

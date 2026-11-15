@@ -13,7 +13,7 @@ export default async function CreateReportsPage() {
   return (
     <>
       <PageHeader
-        title="Solicitar informes"
+        title="Sacar informes"
         subtitle="Carga hasta 200 patentes y genera un solo tipo de informe para todo el lote."
         action={
           <Link

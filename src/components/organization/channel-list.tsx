@@ -17,6 +17,7 @@ import { clsx } from "clsx";
 
 import { crmErrorMessage, crmFetch } from "@/lib/api/crm-fetch";
 import type { OrganizationChannel } from "@/lib/data/crm";
+import { MetaChannel } from "@/components/organization/meta-channel";
 
 const CHANNEL_META: Record<
   string,
@@ -40,12 +41,6 @@ const CHANNEL_META: Record<
     identifierLabel: "ID de vendedor",
     available: true,
   },
-  meta: {
-    label: "Facebook e Instagram",
-    detail: "Catálogo de Meta para mostrar tu stock y usarlo en campañas.",
-    identifierLabel: "ID del catálogo",
-    available: true,
-  },
   web_propia: {
     label: "Tu sitio web",
     detail: "Entrega tu stock como feed para publicarlo en tu propia página.",
@@ -57,14 +52,20 @@ const CHANNEL_META: Record<
 export function ChannelList({
   organizationId,
   channels,
+  metaGrant,
+  metaError,
 }: {
   organizationId: string;
   channels: OrganizationChannel[];
+  metaGrant?: string;
+  metaError?: boolean;
 }) {
   return (
     <ul className="divide-y divide-[var(--border)]">
       {channels.map((channel) => (
-        <ChannelRow key={channel.channel} organizationId={organizationId} channel={channel} />
+        channel.channel === "meta"
+          ? <MetaChannel key="meta" grantId={metaGrant} oauthError={metaError} />
+          : <ChannelRow key={channel.channel} organizationId={organizationId} channel={channel} />
       ))}
     </ul>
   );

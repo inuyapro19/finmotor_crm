@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { ArrowLeft, Building2, Handshake, Search, Sparkles, X } from "lucide-react";
+import { ArrowLeft, Building2, Gavel, Handshake, Search, Sparkles, X } from "lucide-react";
 
 import { AutoRefresh } from "@/components/wholesale/auto-refresh";
 import { MarketCard } from "@/components/wholesale/market/market-card";
@@ -100,10 +100,19 @@ export default async function WholesaleMarketPage({ searchParams }: { searchPara
                   </button>
                 </form>
               </div>
-              <Link href="/mayorista/tratos" className="inline-flex items-center gap-1.5 text-sm font-semibold" style={{ color: "var(--fm-teal-600)" }}>
-                <Handshake className="h-4 w-4" /> Compras adjudicadas y tratos anteriores
-              </Link>
-              <Link href="/mayorista/pujas" className="text-sm font-semibold underline">Mis pujas</Link>
+              {/* Accesos secundarios como botones pill (mismo lenguaje que los chips y "Buscar"). */}
+              <div className="flex flex-wrap gap-2 sm:justify-end">
+                <Link href="/mayorista/pujas"
+                  className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+                  style={{ background: "var(--fm-teal-600)" }}>
+                  <Gavel className="h-4 w-4" /> Mis pujas
+                </Link>
+                <Link href="/mayorista/tratos"
+                  className="inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-sm font-semibold transition-colors hover:border-[var(--fm-teal-300)] hover:bg-[var(--fm-teal-50)]"
+                  style={{ borderColor: "var(--fm-border)", background: "#fff", color: "var(--fm-teal-600)" }}>
+                  <Handshake className="h-4 w-4" /> Compras adjudicadas y tratos
+                </Link>
+              </div>
             </div>
           </div>
           {/* Quick chips */}

@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { apiFetch } from "@/lib/api/client";
 import { requireCrmApiSession } from "@/lib/auth/session";
 import { canManageTransfers } from "@/lib/auth/roles";
+import { transferPaymentError } from "@/lib/transfers";
 
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -26,7 +27,9 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   if (!upstream.ok) {
     const error = data?.detail === "invalid_transfer_transition"
       ? "Ese cambio de estado no es válido"
-      : "No pudimos actualizar la transferencia";
+      : data?.detail === "transfer_payment_required"
+        ? transferPaymentError(data.detail)
+        : "No pudimos actualizar la transferencia";
     return NextResponse.json({ error }, { status: upstream.status });
   }
   return NextResponse.json(data);

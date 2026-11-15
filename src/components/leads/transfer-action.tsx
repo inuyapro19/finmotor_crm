@@ -3,6 +3,11 @@
 /**
  * "Iniciar transferencia": dispara el trámite real (Nexocar) para la venta cerrada del lead.
  *
+ * Antes de despacharla se paga el servicio ($49.990) por MercadoPago: si falta, el backend
+ * responde `payment_required` con el checkout y acá se redirige. A la vuelta
+ * (`?pagoTransferencia=…&payment_id=…`) se reintenta solo con esos datos, el backend confirma
+ * el pago con MercadoPago y despacha.
+ *
  * El gate visible acá es el del CRM (pago informado, y si es financiamiento, crédito
  * aprobado) — es lo que el usuario pidió: "el pago queda informado a menos que sea por
  * crédito, cuando el crédito se aprueba se habilita la transferencia". Si de todos modos
@@ -10,14 +15,15 @@
  * automotora), el backend los devuelve recién al intentarlo y se listan acá — no se duplican
  * client-side porque pueden cambiar sin que este componente se entere.
  */
-import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Loader2, Repeat } from "lucide-react";
 import { toast } from "sonner";
 
 import { Notice, Pill } from "@/components/ui/primitives";
 import { crmErrorMessage, crmFetch } from "@/lib/api/crm-fetch";
-import { TRANSFER_PHASE_HINT, transferStatus } from "@/lib/transfers";
+import { fmtCLP } from "@/lib/format";
+import { TRANSFER_PHASE_HINT, TRANSFER_SERVICE_FEE_CLP, transferStatus } from "@/lib/transfers";
 import type { Lead } from "@/lib/leads";
 
 /** Estados de `purchases` desde los que el backend del CRM acepta transferir. Debe ser el
@@ -47,15 +53,92 @@ const MISSING_LABELS: Record<string, string> = {
   commercial_blocker_open: "Hay una revisión pendiente que bloquea la transferencia",
 };
 
+const PAYMENT_FAILED_NOTICE = "El pago no se completó y no se cobró nada. Puedes intentarlo de nuevo.";
+
 function missingLabel(code: string): string {
   return MISSING_LABELS[code] ?? `Falta: ${code}`;
 }
 
 export function TransferAction({ lead, canManageTransfers }: { lead: Lead; canManageTransfers: boolean }) {
   const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const [pending, startTransition] = useTransition();
   const [sending, setSending] = useState(false);
   const [missing, setMissing] = useState<string[]>([]);
+  // Vuelta desde MercadoPago (ver useEffect más abajo).
+  const returnPaymentId = searchParams.get("pagoTransferencia");
+  const returnMpPaymentId = searchParams.get("payment_id");
+  const returnFailed = searchParams.get("pago") === "fallido";
+  const [paymentNotice, setPaymentNotice] = useState<string | null>(() =>
+    returnPaymentId && returnFailed ? PAYMENT_FAILED_NOTICE : null,
+  );
+  const resumed = useRef(false);
+
+  const start = async (payment?: { transferPaymentId: string; mpPaymentId: string | null }) => {
+    setSending(true);
+    try {
+      const res = await crmFetch(`/api/crm/leads/${lead.id}/transfer`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payment ?? {}),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(data?.error || "No pudimos iniciar la transferencia");
+        return;
+      }
+      setMissing([]);
+      if (!data.ok) {
+        if (data.reason === "payment_required" && typeof data.checkoutUrl === "string" && data.checkoutUrl) {
+          toast.info("Te llevamos a MercadoPago para pagar el servicio de transferencia…");
+          window.location.href = data.checkoutUrl;
+          return;
+        }
+        if (data.reason === "payment_pending") {
+          setPaymentNotice("Tu pago está en proceso. Apenas MercadoPago lo apruebe, vuelve a pulsar el botón para enviar la transferencia.");
+          return;
+        }
+        if (data.reason === "requirements_missing" && Array.isArray(data.missing)) {
+          setMissing(data.missing);
+          toast.error("Faltan requisitos para transferir");
+        } else if (data.reason === "credit_pending") {
+          toast.error("El crédito todavía no está aprobado");
+        } else if (data.reason === "credit_rejected") {
+          // No es lo mismo que "pendiente": acá no hay nada que esperar.
+          toast.error("La financiera rechazó el crédito y el pie ya está cobrado: falta resolver el saldo");
+        } else if (data.reason === "sale_not_closed") {
+          toast.error("Primero termina la cotización y registra el pago");
+        } else {
+          toast.error("El pago todavía no está registrado");
+        }
+        return;
+      }
+      setPaymentNotice(null);
+      toast.success("Transferencia iniciada");
+      startTransition(() => router.refresh());
+    } catch (error) {
+      const message = crmErrorMessage(error, "No pudimos conectar con el servidor");
+      if (message) toast.error(message);
+    } finally {
+      setSending(false);
+    }
+  };
+
+  // Vuelta desde MercadoPago: confirmar el pago y despachar una sola vez, y limpiar la URL.
+  useEffect(() => {
+    if (resumed.current || !returnPaymentId || lead.transferStatus) return;
+    resumed.current = true;
+    const rest = new URLSearchParams(searchParams.toString());
+    for (const key of ["pagoTransferencia", "payment_id", "pago", "collection_id", "collection_status", "status", "external_reference", "payment_type", "merchant_order_id", "preference_id", "site_id", "processing_mode", "merchant_account_id"]) {
+      rest.delete(key);
+    }
+    router.replace(rest.size ? `${pathname}?${rest.toString()}` : pathname, { scroll: false });
+    if (returnFailed) return;
+    // Fuera del cuerpo síncrono del efecto: start() marca "enviando" de inmediato.
+    void Promise.resolve().then(() => start({ transferPaymentId: returnPaymentId, mpPaymentId: returnMpPaymentId }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [returnPaymentId]);
 
   if (lead.transferStatus) {
     const state = transferStatus(lead.transferStatus);
@@ -74,42 +157,6 @@ export function TransferAction({ lead, canManageTransfers }: { lead: Lead; canMa
   const financing = lead.paymentMode === "financing";
   const creditOk = !financing || lead.financeStatus === "approved";
   const ready = saleClosed && paymentDone && creditOk;
-
-  const start = async () => {
-    setSending(true);
-    try {
-      const res = await crmFetch(`/api/crm/leads/${lead.id}/transfer`, { method: "POST" });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        toast.error(data?.error || "No pudimos iniciar la transferencia");
-        return;
-      }
-      setMissing([]);
-      if (!data.ok) {
-        if (data.reason === "requirements_missing" && Array.isArray(data.missing)) {
-          setMissing(data.missing);
-          toast.error("Faltan requisitos para transferir");
-        } else if (data.reason === "credit_pending") {
-          toast.error("El crédito todavía no está aprobado");
-        } else if (data.reason === "credit_rejected") {
-          // No es lo mismo que "pendiente": acá no hay nada que esperar.
-          toast.error("La financiera rechazó el crédito y el pie ya está cobrado: falta resolver el saldo");
-        } else if (data.reason === "sale_not_closed") {
-          toast.error("Primero termina la cotización y registra el pago");
-        } else {
-          toast.error("El pago todavía no está registrado");
-        }
-        return;
-      }
-      toast.success("Transferencia iniciada");
-      startTransition(() => router.refresh());
-    } catch (error) {
-      const message = crmErrorMessage(error, "No pudimos conectar con el servidor");
-      if (message) toast.error(message);
-    } finally {
-      setSending(false);
-    }
-  };
 
   if (!canManageTransfers) {
     return (
@@ -139,14 +186,18 @@ export function TransferAction({ lead, canManageTransfers }: { lead: Lead; canMa
           </ul>
         </Notice>
       )}
+      {paymentNotice && <Notice tone="warn">{paymentNotice}</Notice>}
       <button
-        onClick={start}
+        onClick={() => void start()}
         disabled={sending || pending}
         className="flex w-full items-center justify-center gap-2 rounded-[var(--radius-md)] bg-[var(--primary)] px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50"
       >
         {sending || pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Repeat className="h-4 w-4" />}
-        Iniciar transferencia
+        Pagar {fmtCLP(TRANSFER_SERVICE_FEE_CLP)} e iniciar transferencia
       </button>
+      <p className="text-center text-[11px] text-[var(--muted-foreground)]">
+        Pagas solo el servicio con MercadoPago y la transferencia se envía a Nexocar al confirmarse el pago. El impuesto municipal se paga por fuera.
+      </p>
     </div>
   );
 }

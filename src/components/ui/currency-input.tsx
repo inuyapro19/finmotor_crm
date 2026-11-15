@@ -16,6 +16,10 @@ export function CurrencyInput({
   id,
   className,
   disabled,
+  required,
+  ariaLabel,
+  ariaInvalid,
+  ariaDescribedBy,
 }: {
   value: number | null;
   onChange: (value: number | null) => void;
@@ -23,6 +27,10 @@ export function CurrencyInput({
   id?: string;
   className?: string;
   disabled?: boolean;
+  required?: boolean;
+  ariaLabel?: string;
+  ariaInvalid?: boolean;
+  ariaDescribedBy?: string;
 }) {
   const display = value === null || Number.isNaN(value) ? "" : value.toLocaleString("es-CL");
 
@@ -39,6 +47,10 @@ export function CurrencyInput({
         inputMode="numeric"
         autoComplete="off"
         disabled={disabled}
+        required={required}
+        aria-label={ariaLabel}
+        aria-invalid={ariaInvalid}
+        aria-describedby={ariaDescribedBy}
         value={display}
         onChange={(e) => {
           const digits = e.target.value.replace(/\D/g, "");

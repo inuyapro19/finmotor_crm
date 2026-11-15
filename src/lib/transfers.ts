@@ -47,3 +47,20 @@ export const TRANSFER_PHASE_HINT: Record<TransferPhase, string> = {
   done: "El vehículo quedó inscrito a nombre del comprador.",
   failed: "El trámite no llegó a término. Puedes reintentarlo desde Transferencias.",
 };
+
+/** Fee del servicio de transferencia, pagado por MercadoPago antes de ejecutarla (mig 0091). */
+export const TRANSFER_SERVICE_FEE_CLP = 49_990;
+
+export function transferPaymentError(detail: unknown): string {
+  const code = typeof detail === "object" && detail ? String((detail as { code?: unknown }).code) : String(detail);
+  const messages: Record<string, string> = {
+    payment_provider_unavailable: "El pago con MercadoPago no está disponible en este momento",
+    transfer_payment_required: "Primero paga el servicio de transferencia",
+    transfer_payment_not_required: "Esta transferencia no requiere pago online",
+    transfer_payment_not_found: "No encontramos el pago de esta transferencia",
+    transfer_payment_mismatch: "El pago informado no corresponde a esta transferencia",
+    transfer_closed: "La transferencia ya está cerrada",
+    insufficient_transfer_role: "No tienes permiso para operar transferencias",
+  };
+  return messages[code] || "No pudimos procesar el pago de la transferencia";
+}

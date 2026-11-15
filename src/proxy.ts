@@ -54,6 +54,16 @@ function setSessionCookies(res: NextResponse, accessToken: string, refreshToken:
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  // CSRF (defensa en profundidad sobre SameSite=Lax): una escritura a la API marcada por el
+  // navegador como originada en OTRO sitio nunca es legítima (finmotor.cl ↔ subdominios es same-site).
+  if (
+    pathname.startsWith("/api/") &&
+    !["GET", "HEAD", "OPTIONS"].includes(request.method) &&
+    request.headers.get("sec-fetch-site") === "cross-site" &&
+    !/webhook/.test(pathname)
+  ) {
+    return NextResponse.json({ error: "Solicitud de origen no permitido." }, { status: 403 });
+  }
 
   // Login y recuperación de contraseña son pantallas sin sesión: no tiene sentido renovar allí.
   if (

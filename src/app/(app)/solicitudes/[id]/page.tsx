@@ -222,7 +222,7 @@ export default async function LeadDetailPage({
                     <ServiceRow
                       icon={<FileText className="h-4 w-4" />}
                       name="Informe histórico"
-                      price="Desde $5.900"
+                      price="Desde $5.990"
                       detail="Anotaciones, encargo por robo, historial de la patente."
                     />
                     <ServiceRow

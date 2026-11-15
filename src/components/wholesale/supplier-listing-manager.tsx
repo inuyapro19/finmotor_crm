@@ -12,7 +12,7 @@ import { FileText, ImagePlus, Loader2, X } from "lucide-react";
 
 import { Notice, Panel, Pill } from "@/components/ui/primitives";
 import { PHOTO_ACCEPT, isValidPhoto } from "@/lib/photos/upload";
-import { MISSING_LABEL, REPORT_TIER_LABEL, type ReportProduct, type WholesaleListing } from "@/lib/wholesale";
+import { MISSING_LABEL, REPORT_TIER_LABEL, auctionLocks, type ReportProduct, type WholesaleListing } from "@/lib/wholesale";
 import { ReportPaymentReturn, ReportPurchase } from "@/components/wholesale/report-purchase";
 import { uploadPrivate, wholesaleRequest } from "@/lib/wholesale-upload";
 import { AuctionSummary } from "@/components/wholesale/auction-panel";
@@ -36,8 +36,11 @@ export function SupplierListingManager({
   const [increment, setIncrement] = useState<number | null>(100000);
   const photoInput = useRef<HTMLInputElement>(null);
   const reportInput = useRef<HTMLInputElement>(null);
-  const editable = canWrite && ["draft", "withdrawn"].includes(listing.status) && !listing.auction;
-  const canPublish = !listing.auction && ["draft", "withdrawn", "published"].includes(listing.status);
+  // Una subasta terminada sin pujas o cancelada libera la ficha para corregirla y re-subastar.
+  const locked = auctionLocks(listing.auction);
+  const editable = canWrite && ["draft", "withdrawn"].includes(listing.status) && !locked;
+  const canPublish = !locked && ["draft", "withdrawn", "published"].includes(listing.status);
+  const reauction = !locked && !!listing.auction && listing.status === "withdrawn";
   const base = `/api/proveedor/listings/${listing.id}`;
 
   const act = async (key: string, fn: () => Promise<unknown>, success?: string) => {
@@ -189,6 +192,14 @@ export function SupplierListingManager({
             {(listing.status === "draft" || listing.status === "withdrawn") && missing.length > 0 && (
               <Notice tone="warn">Para publicar falta {missing.map((m) => MISSING_LABEL[m] ?? m).join(" y ")}.</Notice>
             )}
+            {reauction && (
+              <Notice>
+                {listing.auction?.status === "no_bids"
+                  ? "La subasta anterior cerró sin pujas."
+                  : "La subasta anterior fue cancelada."}{" "}
+                Puedes ajustar el precio base, las fotos o el informe y abrir una nueva subasta.
+              </Notice>
+            )}
             {listing.status === "reserved" && (
               <Notice>Una automotora aceptó el trato. La unidad no se puede editar mientras se completa la transferencia.</Notice>
             )}
@@ -203,7 +214,7 @@ export function SupplierListingManager({
                   className="flex items-center gap-2 rounded-[var(--radius-md)] bg-[var(--primary)] px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
                 >
                   {busy === "publish" && <Loader2 className="h-4 w-4 animate-spin" />}
-                  Abrir subasta para automotoras
+                  {reauction ? "Abrir nueva subasta" : "Abrir subasta para automotoras"}
                 </button>
               )}
               {listing.status === "published" && (!listing.auction || (listing.auction.status === "open" && listing.auction.bidCount === 0)) && (

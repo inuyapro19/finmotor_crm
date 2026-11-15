@@ -17,7 +17,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
   const { id } = await params;
 
-  let body: { reportType?: string };
+  let body: { reportType?: unknown; vehicleId?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -27,7 +27,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const upstream = await apiFetch(`/backoffice/leads/${id}/reports`, {
     method: "POST",
     auth: true,
-    body: JSON.stringify({ reportType: body.reportType === "premium" ? "premium" : "standard" }),
+    // vehicleId elige la unidad cotizada (si falta, el backend usa la del lead).
+    body: JSON.stringify({
+      reportType: body.reportType === "premium" ? "premium" : "standard",
+      ...(typeof body.vehicleId === "string" && body.vehicleId ? { vehicleId: body.vehicleId } : {}),
+    }),
   });
   const data = await upstream.json().catch(() => ({}));
   if (!upstream.ok) {

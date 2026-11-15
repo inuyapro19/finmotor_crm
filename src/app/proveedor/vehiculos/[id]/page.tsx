@@ -9,7 +9,7 @@ import { BackendError, backendJson } from "@/lib/api/client";
 import { requireSupplierSession } from "@/lib/auth/supplier-session";
 import { fmtPlate } from "@/lib/format";
 import {
-  LISTING_STATUS, vehicleTitle, type ReportProduct, type SupplierLocation, type WholesaleDeal, type WholesaleListing,
+  LISTING_STATUS, auctionLocks, vehicleTitle, type ReportProduct, type SupplierLocation, type WholesaleDeal, type WholesaleListing,
 } from "@/lib/wholesale";
 
 export default async function SupplierListingPage({ params }: { params: Promise<{ id: string }> }) {
@@ -29,7 +29,7 @@ export default async function SupplierListingPage({ params }: { params: Promise<
   const { locations } = await backendJson<{ locations: SupplierLocation[] }>("/wholesale/supplier/locations")
     .catch(() => ({ locations: [] as SupplierLocation[] }));
   const status = LISTING_STATUS[listing.status];
-  const editable = session.canWrite && ["draft", "withdrawn"].includes(listing.status) && !listing.auction;
+  const editable = session.canWrite && ["draft", "withdrawn"].includes(listing.status) && !auctionLocks(listing.auction);
   // Primero lo que exige acción: ofertas por responder y tratos por confirmar.
   const ordered = [...deals].sort((a, b) => Number(b.awaitingMe || b.status === "agreed") - Number(a.awaitingMe || a.status === "agreed"));
 

@@ -5,7 +5,6 @@ import {
   Coins,
   Download,
   FileClock,
-  FilePlus2,
   Loader2,
   Search,
 } from "lucide-react";
@@ -14,6 +13,7 @@ import { EmptyState, Notice, PageHeader, Panel, Pill, StatCard } from "@/compone
 import { canWrite, requireCrmSession } from "@/lib/auth/session";
 import { getReportWallet, getReports, type HistoricalReport, type ReportType } from "@/lib/data/crm";
 import { fmtDateTime, fmtNumber, fmtPlate } from "@/lib/format";
+import { ReportRequestDialog } from "@/components/reports/report-request-dialog";
 import { ReportShareAction } from "@/components/reports/report-share-action";
 import { ReportsStatusPoller } from "@/components/reports/reports-status-poller";
 
@@ -155,13 +155,7 @@ export default async function ReportsPage({
               </Link>
             )}
             {canWrite(session.role) && (
-              <Link
-                href="/informes/create"
-                className="flex items-center gap-1.5 rounded-[var(--radius-md)] bg-[var(--primary)] px-3.5 py-2 text-sm font-medium text-white"
-              >
-                <FilePlus2 className="h-4 w-4" />
-                Solicitar lote
-              </Link>
+              <ReportRequestDialog tokenBalance={wallet?.enabled ? wallet.balance : null} prepaid={prepaid} />
             )}
           </div>
         }
@@ -281,7 +275,7 @@ export default async function ReportsPage({
             description={
               result.error
                 ? "Vuelve a intentarlo en unos minutos."
-                : "Prueba cambiando los filtros o solicita un nuevo lote de informes."
+                : "Prueba cambiando los filtros o saca un nuevo informe."
             }
           />
         ) : (

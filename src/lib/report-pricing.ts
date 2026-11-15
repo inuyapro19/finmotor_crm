@@ -1,0 +1,26 @@
+import type { ReportType } from "@/lib/data/crm";
+
+/**
+ * Cómo se cobra cada informe en el CRM. Debe calzar con el backend
+ * (`reports.py::REPORT_TOKEN_COST` y `DEFAULT_POSTPAID_PRICES_CLP`).
+ *
+ * - Prepago: descuenta tokens comprados (estándar 1, premium 2).
+ * - Mensual (postpago): se factura al cierre del ciclo con la tarifa de la automotora; sin
+ *   tarifa propia, estándar $5.990 y premium $6.990.
+ */
+export const REPORT_TOKEN_COST: Record<ReportType, number> = { standard: 1, premium: 2 };
+
+export const POSTPAID_DEFAULT_PRICE_CLP: Record<ReportType, number> = { standard: 5_990, premium: 6_990 };
+
+export const REPORT_TYPE_INFO: Record<ReportType, { label: string; description: string }> = {
+  standard: { label: "Estándar", description: "Dueños, multas y deudas del vehículo." },
+  premium: { label: "Premium", description: "Lo anterior, más antecedentes ampliados y el documento del proveedor." },
+};
+
+export function reportCostLabel(type: ReportType, prepaid: boolean): string {
+  if (prepaid) {
+    const tokens = REPORT_TOKEN_COST[type];
+    return `${tokens} ${tokens === 1 ? "token" : "tokens"}`;
+  }
+  return `$${POSTPAID_DEFAULT_PRICE_CLP[type].toLocaleString("es-CL")} · a fin de ciclo`;
+}

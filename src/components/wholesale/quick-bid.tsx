@@ -7,7 +7,7 @@ import { toast } from "sonner";
 
 import { fmtCLP } from "@/lib/format";
 import { wholesaleRequest } from "@/lib/wholesale-upload";
-import type { WholesaleListing } from "@/lib/wholesale";
+import { SOFT_CLOSE_MINUTES, type WholesaleListing } from "@/lib/wholesale";
 
 /** Segundos en que la puja queda en espera antes de enviarse (la puja es vinculante). */
 const UNDO_SECONDS = 3;
@@ -162,9 +162,15 @@ export function QuickBid({ listing, canBuy, compact = false }: {
           )}
         </>
       ))}
+      {open && (auction.extensions ?? 0) > 0 && (
+        <p className="text-xs font-semibold" style={{ color: "#b45309" }}>
+          Cierre extendido por pujas de último minuto.
+        </p>
+      )}
       {!compact && canBid && (
         <p className="text-xs" style={{ color: "var(--fm-ink-500)" }}>
-          La puja es vinculante: tienes {UNDO_SECONDS} segundos para cancelarla antes de que se envíe. Gana la mayor puja al cierre.
+          La puja es vinculante: tienes {UNDO_SECONDS} segundos para cancelarla antes de que se envíe. Gana la mayor puja al cierre;
+          si alguien puja en los últimos {SOFT_CLOSE_MINUTES} minutos, el cierre se extiende {SOFT_CLOSE_MINUTES} minutos.
         </p>
       )}
       {!canBuy && !compact && (

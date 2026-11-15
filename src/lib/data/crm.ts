@@ -901,6 +901,9 @@ export type DealershipTransfer = {
   fiscalAppraisalClp: number | null;
   serviceFeeClp: number;
   billingStatus: string;
+  /** Prepago: el fee se paga por MercadoPago antes de enviar la transferencia. */
+  paymentRequired: boolean;
+  paymentStatus: "pending" | "paid" | "failed" | null;
   billableAt: string | null;
   submittedAt: string | null;
   completedAt: string | null;
@@ -1548,6 +1551,11 @@ function notificationHref(meta: Record<string, unknown> | null): string | null {
   if (typeof leadId === "string") return `/solicitudes/${leadId}`;
   const vehicleId = meta.vehicleId ?? meta.vehicle_id;
   if (typeof vehicleId === "string") return `/vehiculos`;
+  // Subastas/negociaciones mayoristas: a la ficha del lado que corresponde.
+  const listingId = meta.listingId;
+  if (typeof listingId === "string") {
+    return meta.audience === "supplier" ? `/proveedor/vehiculos/${listingId}` : `/mayorista/${listingId}`;
+  }
   return null;
 }
 

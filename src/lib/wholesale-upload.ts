@@ -30,6 +30,13 @@ export async function uploadPrivate(file: File, { image }: { image: boolean }): 
 }
 
 /** POST/PATCH/PUT/DELETE JSON contra el BFF; lanza Error con el mensaje ya traducido. */
+/** Error del BFF mayorista con el código del backend (`detail`) para decidir qué mostrar. */
+export class WholesaleRequestError extends Error {
+  constructor(message: string, readonly code?: string) {
+    super(message);
+  }
+}
+
 export async function wholesaleRequest<T = Record<string, unknown>>(
   url: string,
   method: "POST" | "PATCH" | "PUT" | "DELETE" | "GET",
@@ -41,6 +48,9 @@ export async function wholesaleRequest<T = Record<string, unknown>>(
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error((data as { error?: string })?.error || "No pudimos completar la operación.");
+  if (!response.ok) {
+    const payload = data as { error?: string; detail?: string };
+    throw new WholesaleRequestError(payload.error || "No pudimos completar la operación.", payload.detail);
+  }
   return data as T;
 }

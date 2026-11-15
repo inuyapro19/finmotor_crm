@@ -92,12 +92,12 @@ export default async function ReportTokensPage({
             <div className="self-center">
               {wallet.billingMode === "postpaid" ? (
                 <Notice>
-                  Tu automotora tiene facturación mensual. Los tokens de tu saldo se usan primero y, cuando se acaban,
-                  los informes se siguen facturando a fin de mes como siempre.
+                  Tu automotora está en el plan mensual. Los tokens de tu saldo se usan primero y, cuando se acaban,
+                  los informes se facturan al cierre del ciclo (por defecto estándar $5.990 y premium $6.990).
                 </Notice>
               ) : (
                 <Notice>
-                  Para generar informes necesitas saldo. Si un informe falla, te devolvemos sus tokens automáticamente.
+                  Para generar informes necesitas tokens comprados. Si un informe falla, te devolvemos sus tokens automáticamente.
                 </Notice>
               )}
             </div>

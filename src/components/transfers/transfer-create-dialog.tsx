@@ -11,6 +11,7 @@ import { crmErrorMessage, crmFetch } from "@/lib/api/crm-fetch";
 import type { Acquisition } from "@/lib/data/crm";
 import type { Lead } from "@/lib/leads";
 import { fmtCLP } from "@/lib/format";
+import { TRANSFER_SERVICE_FEE_CLP } from "@/lib/transfers";
 
 
 export function TransferCreateDialog({ acquisitions, leads }: { acquisitions: Acquisition[]; leads: Lead[] }) {
@@ -59,7 +60,13 @@ export function TransferCreateDialog({ acquisitions, leads }: { acquisitions: Ac
         toast.error(data?.error || "No pudimos iniciar la transferencia");
         return;
       }
-      toast.success("Transferencia registrada");
+      if (typeof data?.checkoutUrl === "string" && data.checkoutUrl) {
+        // El trámite sale recién con el servicio pagado: directo al checkout de MercadoPago.
+        toast.success("Transferencia registrada. Te llevamos a pagar el servicio…");
+        window.location.href = data.checkoutUrl;
+        return;
+      }
+      toast.warning("Transferencia registrada, pero no pudimos abrir el pago. Págala desde el listado.");
       setOpen(false);
       setAcquisitionId("");
       setLeadId("");
@@ -87,15 +94,15 @@ export function TransferCreateDialog({ acquisitions, leads }: { acquisitions: Ac
       <FormDialog
         open={open}
         title="Transferir a la automotora"
-        description="Vendedor particular a comprador legal. No incluye impuesto ni pago online."
-        submitLabel="Registrar transferencia"
+        description="Vendedor particular a comprador legal. El servicio se paga con MercadoPago; no incluye el impuesto."
+        submitLabel="Registrar y pagar"
         saving={saving}
         onClose={() => setOpen(false)}
         onSubmit={() => void submit()}
       >
         <div className="flex items-center gap-3 rounded-[var(--radius-md)] bg-[var(--muted)] p-3">
           <ArrowRightLeft className="h-5 w-5 text-[var(--primary)]" />
-          <div><p className="text-xs font-medium">Servicio postpago</p><p className="text-sm font-semibold">{fmtCLP(49_990)} por transferencia</p></div>
+          <div><p className="text-xs font-medium">Pago con MercadoPago</p><p className="text-sm font-semibold">{fmtCLP(TRANSFER_SERVICE_FEE_CLP)} por transferencia</p></div>
         </div>
         <FormField label="Ingreso del vehículo" required>
           <select value={acquisitionId} onChange={(event) => selectAcquisition(event.target.value)} className={fieldInputClass}>

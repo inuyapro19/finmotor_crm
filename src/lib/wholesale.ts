@@ -74,6 +74,10 @@ export type WholesaleListing = {
     nextMinimum: number;
     bidCount: number;
     isLeading: boolean;
+    /** Veces que se extendió el cierre por pujas de último minuto. */
+    extensions?: number;
+    /** Número de convocatoria (1 = primera subasta de la unidad). */
+    round?: number;
   } | null;
   id: string;
   code: string;
@@ -305,7 +309,7 @@ const ERRORS: Record<string, string> = {
   dealership_required: "Necesitas pertenecer a una automotora para ofertar.",
   auction_terms_required: "Define la fecha de cierre y el incremento mínimo antes de publicar.",
   invalid_auction_end: "El cierre debe ser futuro y dentro de los próximos 30 días.",
-  auction_already_exists: "Esta unidad ya tiene una subasta. Crea una nueva ficha para una nueva convocatoria.",
+  auction_already_exists: "Esta unidad ya tiene una subasta vigente.",
   legacy_deals_require_resolution: "Esta ficha tiene negociaciones anteriores. Conserva su historial y crea una nueva ficha cuando la unidad esté liberada.",
   auction_required: "Esta unidad todavía no tiene una subasta configurada.",
   use_auction_bids: "El marketplace ahora funciona con pujas. Recarga la ficha de la subasta.",
@@ -313,6 +317,7 @@ const ERRORS: Record<string, string> = {
   auction_not_started: "La subasta todavía no comenzó.",
   auction_has_bids: "Una subasta con pujas no se puede retirar antes del cierre.",
   bid_too_low: "Otra puja cambió el mínimo o el monto es insuficiente. Revisa el mínimo actualizado.",
+  bid_confirmation_required: "La puja está muy por sobre el mínimo. Confírmala si el monto es correcto.",
   bid_request_conflict: "Este intento ya se usó con otro monto. Recarga y envía una nueva puja.",
   bid_integer_required: "La puja debe ser un monto entero en pesos chilenos.",
   self_bid_forbidden: "Los miembros del proveedor no pueden pujar por sus propias unidades.",
@@ -321,6 +326,19 @@ const ERRORS: Record<string, string> = {
   auction_cancel_reason_required: "Indica el motivo para cancelar la adjudicación.",
   auction_delivery_already_confirmed: "Ya hay una confirmación de entrega. La adjudicación requiere revisión operativa.",
 };
+
+/** Ventana final en que una puja extiende el cierre (igual que el backend). */
+export const SOFT_CLOSE_MINUTES = 2;
+
+/** La ficha queda congelada mientras su última subasta está viva (igual que el backend). */
+export function auctionLocks(auction: WholesaleListing["auction"]): boolean {
+  return !!auction && ["open", "awarded", "completed"].includes(auction.status);
+}
+
+/** Puja muy por sobre el mínimo (típico error de tipeo): 20 incrementos y 25% sobre el mínimo. */
+export function isUnusuallyHighBid(amount: number, nextMinimum: number, minIncrement: number): boolean {
+  return amount >= nextMinimum + 20 * minIncrement && amount >= nextMinimum * 1.25;
+}
 
 export function wholesaleError(detail: unknown, fallback = "No pudimos completar la operación."): string {
   if (typeof detail === "string" && ERRORS[detail]) return ERRORS[detail];

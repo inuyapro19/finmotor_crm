@@ -13,7 +13,10 @@ import { OrganizationLogoUpload } from "@/components/organization/organization-l
  * Los datos no son decorativos: alimentan el contrato de consignación (razón social, RUT,
  * representante legal, comisión por defecto). Hasta ahora no había forma de editarlos.
  */
-export default async function ProfilePage() {
+export default async function ProfilePage({ searchParams }: {
+  searchParams: Promise<{ metaGrant?: string; metaError?: string }>;
+}) {
+  const query = await searchParams;
   const session = await requireCrmSession();
   if (!canManageTeam(session.role)) redirect("/");
 
@@ -51,7 +54,8 @@ export default async function ProfilePage() {
         </div>
 
         <Panel title="Canales de publicación" subtitle="Dónde se muestra tu stock">
-          <ChannelList organizationId={organization.id} channels={organization.channels} />
+          <ChannelList organizationId={organization.id} channels={organization.channels}
+            metaGrant={query.metaGrant} metaError={Boolean(query.metaError)} />
         </Panel>
       </div>
     </>

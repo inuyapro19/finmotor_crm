@@ -20,6 +20,7 @@ import { FileText, Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
 
 import { DeleteButton, FormDialog, FormField, fieldInputClass } from "@/components/ui/form-dialog";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { crmErrorMessage, crmFetch } from "@/lib/api/crm-fetch";
 import type { Acquisition } from "@/lib/data/crm";
 
@@ -316,19 +317,19 @@ export function AcquisitionActions({
         {isConsignment && (
           <div className="grid gap-3 sm:grid-cols-2">
             <FormField label="Precio mínimo (CLP)" required hint="Bajo este monto no puedes cerrar sin autorización.">
-              <input type="number" value={form.minPrice} onChange={(e) => update("minPrice", e.target.value)} className={fieldInputClass} />
+              <CurrencyInput value={form.minPrice ? Number(form.minPrice) : null} onChange={(value) => update("minPrice", value == null ? "" : String(value))} />
             </FormField>
             <CommissionInput type={form.commissionType} value={form.commissionPct} onTypeChange={(type) => setForm((current) => ({ ...current, commissionType: type, commissionPct: "" }))} onChange={(value) => update("commissionPct", value)} />
           </div>
         )}
         {isPurchase && (
           <FormField label="Precio que le pagas (CLP)" required>
-            <input type="number" value={form.purchasePrice} onChange={(e) => update("purchasePrice", e.target.value)} className={fieldInputClass} />
+            <CurrencyInput value={form.purchasePrice ? Number(form.purchasePrice) : null} onChange={(value) => update("purchasePrice", value == null ? "" : String(value))} />
           </FormField>
         )}
         {!isConsignment && !isPurchase && (
           <FormField label="Valor asignado (CLP)" hint="Se imputa como parte de pago del otro vehículo.">
-            <input type="number" value={form.minPrice} onChange={(e) => update("minPrice", e.target.value)} className={fieldInputClass} />
+            <CurrencyInput value={form.minPrice ? Number(form.minPrice) : null} onChange={(value) => update("minPrice", value == null ? "" : String(value))} />
           </FormField>
         )}
 

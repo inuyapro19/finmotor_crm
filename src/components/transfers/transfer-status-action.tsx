@@ -16,11 +16,22 @@ const NEXT: Record<string, { value: string; label: string }[]> = {
   EXPIRED: [{ value: "SUBMITTED", label: "Reintentar" }, { value: "CANCELLED", label: "Cancelar" }],
 };
 
-export function TransferStatusAction({ transferId, status }: { transferId: string; status: string }) {
+/** Sin el fee pagado solo se puede cancelar o marcar fallida (el backend aplica el mismo gate). */
+const ALLOWED_UNPAID = new Set(["CANCELLED", "FAILED"]);
+
+export function TransferStatusAction({
+  transferId,
+  status,
+  paymentLocked = false,
+}: {
+  transferId: string;
+  status: string;
+  paymentLocked?: boolean;
+}) {
   const router = useRouter();
   const [, startTransition] = useTransition();
   const [saving, setSaving] = useState(false);
-  const options = NEXT[status] ?? [];
+  const options = (NEXT[status] ?? []).filter((option) => !paymentLocked || ALLOWED_UNPAID.has(option.value));
   if (options.length === 0) return null;
 
   const update = async (next: string) => {
