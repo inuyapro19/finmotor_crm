@@ -5,7 +5,7 @@ import { canManageTeam, requireCrmApiSession } from "@/lib/auth/session";
 const uuid = "[0-9a-fA-F-]{36}";
 const routes: Record<string, RegExp> = {
   GET: new RegExp(`^(accounts|posts|lead-events|grants/${uuid})$`),
-  POST: new RegExp(`^(connect|accounts|posts|lead-events/${uuid}/retry)$`),
+  POST: new RegExp(`^(connect|manual|accounts|posts|lead-events/${uuid}/retry)$`),
   DELETE: new RegExp(`^(accounts|posts)/${uuid}$`),
 };
 const messages: Record<string, string> = {
@@ -17,6 +17,9 @@ const messages: Record<string, string> = {
   invalid_or_expired_meta_state: "La autorización venció. Vuelve a conectar tu cuenta.",
   social_idempotency_conflict: "Esta solicitud ya fue utilizada para otro contenido.",
   social_post_not_pending: "La publicación ya se está procesando o terminó.",
+  meta_credentials_rejected: "Meta rechazó las credenciales: revisa el ID de la página, que el token sea de esa página y no esté vencido, y el App Secret si lo pegaste.",
+  meta_page_mismatch: "El token no corresponde a esa página.",
+  invalid_meta_id: "El ID de la página debe ser numérico.",
   integration_not_enabled: "Esta integración no está habilitada para tu automotora. Pídela a Finmotor.",
 };
 

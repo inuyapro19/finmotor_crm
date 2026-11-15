@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { crmFetch } from "@/lib/api/crm-fetch";
 import { TestConnection } from "@/components/organization/connection-checks";
 
-type Account = { id: string; page_name: string; instagram_id: string | null };
+type Account = { id: string; page_id: string; page_name: string; instagram_id: string | null; source?: "oauth" | "manual"; app_id?: string | null };
 type Page = { id: string; name: string; instagramId: string | null };
 type Post = { id: string; platform: string; status: string; payload: { message: string }; external_id: string | null };
 type LeadEvent = { id: string; leadgen_id: string; status: string };
@@ -22,7 +22,11 @@ async function api(path: string, method = "GET", body?: unknown) {
     ...(method === "POST" ? { body: JSON.stringify(body ?? {}) } : {}),
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || "No pudimos consultar Meta.");
+  if (!response.ok) {
+    // 422 de validación: el backend devuelve el detalle como lista; se traduce a algo legible.
+    if (response.status === 422) throw new Error("Revisa los datos: el ID de página y el App ID son números, y el App Secret tiene 32 caracteres.");
+    throw new Error(data.error || "No pudimos consultar Meta.");
+  }
   return data;
 }
 
@@ -42,6 +46,8 @@ export function MetaChannel({ grantId, oauthError }: { grantId?: string; oauthEr
   const [imageUrl, setImageUrl] = useState("");
   const [scheduledAt, setScheduledAt] = useState("");
   const requestKey = useRef<{ fingerprint: string; key: string } | null>(null);
+  // Credenciales propias: null = formulario cerrado; "" = nueva página; id = editar esa cuenta.
+  const [manualFor, setManualFor] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     const [connection, publication, leads] = await Promise.all([
@@ -99,12 +105,20 @@ export function MetaChannel({ grantId, oauthError }: { grantId?: string; oauthEr
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div><p className="text-sm font-medium">Facebook e Instagram</p>
         <p className="mt-1 text-xs text-[var(--muted-foreground)]">Publicaciones y leads de formularios de Meta Ads.</p></div>
-      <button className={button} disabled={busy || loading || !configured} onClick={() => act(async () => {
-        const data = await api("connect", "POST"); window.location.assign(data.authorizationUrl);
-      })}>Conectar con Meta</button>
+      <div className="flex flex-wrap gap-2">
+        {configured && <button className={button} disabled={busy || loading} onClick={() => act(async () => {
+          const data = await api("connect", "POST"); window.location.assign(data.authorizationUrl);
+        })}>Conectar con Meta</button>}
+        <button className={button} disabled={busy || loading} onClick={() => setManualFor(manualFor === "" ? null : "")}>
+          {manualFor === "" ? "Cerrar" : "Conectar con credenciales propias"}
+        </button>
+      </div>
     </div>
     {loading && <p className="text-xs" role="status">Cargando conexión…</p>}
-    {!loading && !configured && <p className="text-xs text-[var(--muted-foreground)]">La conexión con Meta está pendiente de configuración en Finmotor.</p>}
+    {!loading && !configured && accounts.length === 0 && manualFor === null && <p className="text-xs text-[var(--muted-foreground)]">
+      Conecta tu página con las credenciales de tu propia app de Meta (botón de arriba). El inicio de sesión directo con Meta estará disponible cuando Finmotor active su app.
+    </p>}
+    {manualFor === "" && <ManualCredentials busy={busy} act={act} onDone={async () => { setManualFor(null); await refresh(); }} />}
     {oauthError && <p className="text-xs text-red-700" role="alert">No se completó la autorización. Vuelve a conectar con Meta.</p>}
     {error && <p className="text-xs text-red-700" role="alert">{error}</p>}
     {pages.length > 0 && <div className="space-y-2 rounded-lg border border-[var(--border)] p-3">
@@ -122,10 +136,20 @@ export function MetaChannel({ grantId, oauthError }: { grantId?: string; oauthEr
     {accounts.map(account => <div key={account.id} className="space-y-2 rounded-lg border border-[var(--border)] p-3 text-xs">
       <div className="flex items-center justify-between gap-3">
         <span className="font-medium">{account.page_name}{account.instagram_id ? " · Facebook e Instagram" : " · Facebook"}</span>
-        <button className={button} disabled={busy} onClick={() => act(async () => {
-          await api(`accounts/${account.id}`, "DELETE"); setAccountId(""); setPlatform("facebook"); await refresh();
-        })}>Desconectar</button>
+        <div className="flex flex-wrap gap-2">
+          {account.source === "manual" && <button className={button} disabled={busy} onClick={() => setManualFor(manualFor === account.id ? null : account.id)}>
+            {manualFor === account.id ? "Cerrar" : "Editar credenciales"}
+          </button>}
+          <button className={button} disabled={busy} onClick={() => act(async () => {
+            await api(`accounts/${account.id}`, "DELETE"); setAccountId(""); setPlatform("facebook"); await refresh();
+          })}>Desconectar</button>
+        </div>
       </div>
+      <p className="text-[var(--muted-foreground)]">
+        Página {account.page_id} · {account.source === "manual" ? `credenciales propias${account.app_id ? ` (app ${account.app_id})` : ""}` : "conectada con Meta"}
+      </p>
+      {manualFor === account.id && <ManualCredentials busy={busy} act={act} account={account}
+        onDone={async () => { setManualFor(null); await refresh(); }} />}
       {/* Verifica contra la API de Meta: permiso vigente, página e Instagram vinculado. */}
       <TestConnection path={`meta/accounts/${account.id}/test`} />
     </div>)}
@@ -146,7 +170,7 @@ export function MetaChannel({ grantId, oauthError }: { grantId?: string; oauthEr
         <input className={input} type="url" pattern="https://.*" value={imageUrl} onChange={e => setImageUrl(e.target.value)} required={platform === "instagram"} /></label>
       <label className="block space-y-1 text-xs">Programar (opcional, hora de este equipo)
         <input className={input} type="datetime-local" value={scheduledAt} onChange={e => setScheduledAt(e.target.value)} /></label>
-      <button className={button} type="submit" disabled={busy || !configured}>Agregar a publicaciones</button>
+      <button className={button} type="submit" disabled={busy || (!configured && accounts.find(a => a.id === (accountId || accounts[0].id))?.source !== "manual")}>Agregar a publicaciones</button>
     </form>}
     {(posts.length > 0 || events.length > 0) && <div className="space-y-2">
       <div className="flex items-center justify-between"><p className="text-xs font-medium">Actividad reciente</p>
@@ -167,4 +191,60 @@ export function MetaChannel({ grantId, oauthError }: { grantId?: string; oauthEr
       </div>)}
     </div>}
   </li>;
+}
+
+/**
+ * Credenciales propias de la automotora: ID de la página + token de página de su app de Meta
+ * (y opcionalmente App ID / App Secret). Se comprueban contra Meta antes de guardar; los
+ * secretos quedan cifrados y nunca se vuelven a mostrar.
+ */
+function ManualCredentials({ account, busy, act, onDone }: {
+  account?: Account;
+  busy: boolean;
+  act: (fn: () => Promise<void>) => Promise<void>;
+  onDone: () => Promise<void>;
+}) {
+  const [pageId, setPageId] = useState(account?.page_id ?? "");
+  const [token, setToken] = useState("");
+  const [appId, setAppId] = useState(account?.app_id ?? "");
+  const [appSecret, setAppSecret] = useState("");
+
+  return <form className="space-y-3 rounded-lg border border-[var(--border)] bg-[var(--muted)]/30 p-3" onSubmit={event => {
+    event.preventDefault();
+    void act(async () => {
+      const data = await api("manual", "POST", {
+        pageId: pageId.trim(), accessToken: token.trim(),
+        appId: appId.trim() || null, appSecret: appSecret.trim() || null,
+      });
+      toast.success(`Conectada: ${data.pageName}${data.instagram ? ` e Instagram @${data.instagram}` : ""}.`);
+      await onDone();
+    });
+  }}>
+    <p className="text-sm font-medium">{account ? `Editar credenciales de ${account.page_name}` : "Conectar con credenciales propias"}</p>
+    <p className="text-xs text-[var(--muted-foreground)]">
+      Usa tu propia app en developers.facebook.com. Genera un <b>token de acceso de la página</b> (de larga duración o de un
+      usuario del sistema de Business Manager) con los permisos pages_manage_posts, pages_read_engagement y, para Instagram,
+      instagram_content_publish. Lo comprobamos con Meta antes de guardarlo.
+    </p>
+    <div className="grid gap-3 sm:grid-cols-2">
+      <label className="block space-y-1 text-xs">ID de la página de Facebook
+        <input className={input} value={pageId} onChange={e => setPageId(e.target.value.replace(/\D/g, ""))} inputMode="numeric"
+          required readOnly={Boolean(account)} placeholder="Ej: 102938475610293" /></label>
+      <label className="block space-y-1 text-xs">Token de acceso de la página
+        <input className={`${input} font-mono`} type="password" autoComplete="off" spellCheck={false} value={token}
+          onChange={e => setToken(e.target.value.replace(/\s/g, ""))} required placeholder={account ? "Pega el token nuevo" : "EAAG…"} /></label>
+      <label className="block space-y-1 text-xs">App ID (opcional)
+        <input className={input} value={appId} onChange={e => setAppId(e.target.value.replace(/\D/g, ""))} inputMode="numeric" /></label>
+      <label className="block space-y-1 text-xs">App Secret (opcional, si tu app exige firma)
+        <input className={`${input} font-mono`} type="password" autoComplete="off" spellCheck={false} value={appSecret}
+          onChange={e => setAppSecret(e.target.value.trim())} placeholder={account ? "Vuelve a pegarlo si tu app lo exige" : ""} /></label>
+    </div>
+    <p className="text-[11px] text-[var(--muted-foreground)]">
+      Las publicaciones funcionan con estas credenciales. Para recibir leads de formularios de Meta Ads, el webhook de tu app debe
+      apuntar a Finmotor (pídenos la configuración).
+    </p>
+    <button className={button} type="submit" disabled={busy || !pageId || token.length < 20}>
+      {busy ? "Comprobando con Meta…" : "Probar y guardar"}
+    </button>
+  </form>;
 }
