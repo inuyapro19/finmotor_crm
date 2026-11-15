@@ -8,11 +8,13 @@ import { Notice, PageHeader, Panel } from "@/components/ui/primitives";
 import { ChannelList } from "@/components/organization/channel-list";
 import { MetaChannel } from "@/components/organization/meta-channel";
 import { WhatsAppChannel } from "@/components/organization/whatsapp-channel";
+import { EnvironmentSwitch } from "@/components/organization/environment-switch";
 
 /**
  * Configuración de la automotora: sus integraciones, una pestaña cada una (WhatsApp, Facebook
  * e Instagram, Chileautos, MercadoLibre, Sitio web). Aquí se pegan las API keys y se prueba la
- * conexión. El superadmin decide cuáles están habilitadas y en qué modo (sandbox/producción);
+ * conexión. El superadmin decide cuáles están habilitadas; el modo (sandbox/producción) lo cambia la
+ * propia automotora;
  * las no habilitadas se ven, pero bloqueadas. Pestañas por URL (?tab=) para que el OAuth de
  * Meta vuelva a la suya.
  */
@@ -103,7 +105,7 @@ export default async function SettingsPage({ searchParams }: {
 
       {current?.enabled && (
         <>
-          <ModeNotice integration={current} />
+          <EnvironmentSwitch integration={current} />
 
           {tab === "whatsapp" && (
             <Panel title="WhatsApp Business" subtitle="El número de tu automotora: conversaciones y leads de tus clientes">
@@ -127,23 +129,6 @@ export default async function SettingsPage({ searchParams }: {
         </>
       )}
     </>
-  );
-}
-
-function ModeNotice({ integration }: { integration: OrganizationIntegration }) {
-  if (integration.environment === "sandbox") {
-    return (
-      <div className="mb-4 rounded-[var(--radius-md)] border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">
-        <p className="font-semibold">Modo sandbox: estás probando, nada de esto llega a clientes reales.</p>
-        <p className="mt-0.5 text-xs">{integration.sandboxBehavior}</p>
-        <p className="mt-1 text-xs">Cuando todo funcione, pide a Finmotor pasar {integration.label} a producción.</p>
-      </div>
-    );
-  }
-  return (
-    <div className="mb-4 rounded-[var(--radius-md)] border border-green-200 bg-green-50 px-4 py-2.5 text-xs text-green-900" role="status">
-      <span className="font-semibold">Modo producción:</span> {integration.label} opera en vivo con tus clientes.
-    </div>
   );
 }
 

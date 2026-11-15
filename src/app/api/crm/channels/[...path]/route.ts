@@ -9,7 +9,7 @@ import { canManageTeam, requireCrmApiSession } from "@/lib/auth/session";
 const uuid = "[0-9a-fA-F-]{36}";
 const routes: Record<string, RegExp> = {
   GET: /^whatsapp$/,
-  PUT: /^whatsapp$/,
+  PUT: /^(whatsapp|(whatsapp|meta|chileautos|mercadolibre|web_propia)\/environment)$/,
   DELETE: /^whatsapp$/,
   POST: new RegExp(`^(whatsapp/test|mercadolibre/test|chileautos/test|meta/accounts/${uuid}/test)$`),
 };
