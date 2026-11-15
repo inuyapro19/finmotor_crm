@@ -8,7 +8,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { clsx } from "clsx";
-import { ArrowRightLeft, Building2, CalendarCheck2, ChevronDown, FileClock, FilePlus2, Landmark, LogOut, MapPin, Store, Users } from "lucide-react";
+import { ArrowRightLeft, Building2, CalendarCheck2, ChevronDown, FileClock, FilePlus2, Landmark, LifeBuoy, LogOut, MapPin, Store, Users } from "lucide-react";
 
 import { CRM_ROLE_LABEL, canManageTeam, canWrite, isDealershipAdmin, type CrmRole } from "@/lib/auth/roles";
 
@@ -116,6 +116,20 @@ export function UserMenu({ user, className }: { user: UserMenuUser; className?: 
               )}
             </div>
           )}
+
+          <div className="border-b border-[var(--border)] py-1">
+            {/* Enlace normal (no <Link>): el prefetch de Next generaría enlaces de acceso de más. */}
+            <a
+              href="/api/ayuda"
+              target="_blank"
+              rel="noopener"
+              onClick={() => setOpen(false)}
+              className="flex items-center gap-2.5 px-3.5 py-2 text-[13px] text-[var(--muted-foreground)] transition-colors hover:bg-[var(--muted)] hover:text-[var(--foreground)]"
+            >
+              <LifeBuoy className="h-4 w-4" />
+              Ayuda y guías
+            </a>
+          </div>
 
           <button
             onClick={logout}
