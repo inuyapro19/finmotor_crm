@@ -1324,10 +1324,17 @@ export async function getVehicleDetail(vehicleId: string): Promise<{
 }
 
 export async function getVehiclePreparation(vehicleId: string): Promise<VehiclePreparation | null> {
-  const data = await backendJsonOrNull<{ ok: boolean; preparation: VehiclePreparation }>(
-    `/backoffice/vehicles/${encodeURIComponent(vehicleId)}/preparation`,
-  );
-  return data?.preparation ?? null;
+  try {
+    const data = await backendJsonOrNull<{ ok: boolean; preparation: VehiclePreparation }>(
+      `/backoffice/vehicles/${encodeURIComponent(vehicleId)}/preparation`,
+    );
+    return data?.preparation ?? null;
+  } catch (error) {
+    // Unidades sin acta de ingreso (cargas antiguas o importadas) no tienen preparación: la
+    // ficha se edita igual, sin la tarjeta de preparación.
+    if (error instanceof BackendError && error.message === "vehicle_acquisition_required") return null;
+    throw error;
+  }
 }
 
 export async function getInventoryHistory(opts: {

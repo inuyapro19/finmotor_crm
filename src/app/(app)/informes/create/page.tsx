@@ -6,8 +6,9 @@ import { PageHeader } from "@/components/ui/primitives";
 import { canWrite, requireCrmSession } from "@/lib/auth/session";
 import { getReportWallet } from "@/lib/data/crm";
 
-export default async function CreateReportsPage() {
+export default async function CreateReportsPage({ searchParams }: { searchParams: Promise<{ patente?: string }> }) {
   const session = await requireCrmSession();
+  const { patente } = await searchParams;
   const wallet = await getReportWallet(session.dealership.id);
 
   return (
@@ -30,6 +31,7 @@ export default async function CreateReportsPage() {
         canRequest={canWrite(session.role)}
         tokenBalance={wallet?.enabled ? wallet.balance : null}
         prepaid={wallet?.billingMode === "prepaid"}
+        initialPlates={(patente ?? "").replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 8)}
       />
     </>
   );

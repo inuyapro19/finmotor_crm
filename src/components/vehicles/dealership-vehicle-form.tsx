@@ -251,12 +251,15 @@ export function DealershipVehicleForm({
   locations,
   preparation,
   sourcingOpportunityId,
+  verificationSlot,
 }: {
   vehicle?: VehicleDetail;
   acquisition?: Partial<Acquisition> | null;
   sourcingOpportunityId?: string;
   locations: OrganizationLocation[];
   preparation?: VehiclePreparation | null;
+  /** Panel de verificación por MIA (solo en edición: la unidad ya existe). */
+  verificationSlot?: React.ReactNode;
 }) {
   const router = useRouter();
   const editing = Boolean(vehicle);
@@ -920,6 +923,7 @@ export function DealershipVehicleForm({
         </div>
 
         <aside className="space-y-4">
+          {verificationSlot}
           {vehicle && preparation && <VehiclePreparationCard vehicleId={vehicle.id} initial={preparation} />}
           <Panel title="Resumen de la unidad" className="hidden xl:block">
             <div className="space-y-4 p-4 text-xs">

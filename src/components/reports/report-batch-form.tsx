@@ -25,6 +25,7 @@ export function ReportBatchForm({
   canRequest,
   tokenBalance,
   prepaid,
+  initialPlates = "",
 }: {
   dealershipName: string;
   canRequest: boolean;
@@ -32,8 +33,10 @@ export function ReportBatchForm({
   tokenBalance: number | null;
   /** Prepago: sin saldo suficiente no se puede enviar el lote. Mensual: se factura al ciclo. */
   prepaid: boolean;
+  /** Patente precargada (p. ej. desde la verificación de una unidad del stock). */
+  initialPlates?: string;
 }) {
-  const [rawPlates, setRawPlates] = useState("");
+  const [rawPlates, setRawPlates] = useState(initialPlates);
   const [reportType, setReportType] = useState<ReportType>("standard");
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<{

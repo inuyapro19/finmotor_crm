@@ -17,6 +17,7 @@ import {
   Gauge,
   Pencil,
   Plus,
+  ShieldCheck,
   Star,
   Store,
 } from "lucide-react";
@@ -363,6 +364,9 @@ export default async function VehiclesPage({ searchParams }: { searchParams: Pro
                     <td className={`${GRID_CELL} sticky left-[112px] z-10 bg-inherit font-mono text-sm font-bold tracking-wide`}>
                       <span className="inline-flex items-center gap-1">
                         {fmtPlate(vehicle.patent)}
+                        {vehicle.isVerified && (
+                          <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[var(--primary)]" aria-label="Verificado por MIA" />
+                        )}
                         {vehicle.salePriority && (
                           <Star className="h-3.5 w-3.5 shrink-0 fill-amber-400 text-amber-500" aria-label="Prioridad de venta" />
                         )}
