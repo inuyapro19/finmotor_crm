@@ -404,6 +404,19 @@ export default async function VehiclesPage({ searchParams }: { searchParams: Pro
           </table>
         </ScrollSyncedTable>
       </Panel>
+
+      {/* En el teléfono el botón del encabezado se pierde al bajar por la tabla: este queda
+          siempre a mano, sobre la barra inferior. */}
+      {canEdit && <div aria-hidden className="h-16 lg:hidden" />}
+      {canEdit && (
+        <Link
+          href="/vehiculos/create"
+          aria-label="Ingresar vehículo"
+          className="fixed bottom-[76px] right-4 z-20 inline-flex h-12 items-center gap-2 rounded-full bg-[var(--primary)] px-5 text-sm font-semibold text-white shadow-lg lg:hidden"
+        >
+          <Plus className="h-5 w-5" />Ingresar
+        </Link>
+      )}
     </>
   );
 }

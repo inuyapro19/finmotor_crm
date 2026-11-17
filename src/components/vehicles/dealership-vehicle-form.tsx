@@ -19,6 +19,7 @@ import { crmErrorMessage, crmFetch } from "@/lib/api/crm-fetch";
 import type { Acquisition, OrganizationLocation, VehicleDetail, VehiclePreparation } from "@/lib/data/crm";
 import { deleteVehiclePhoto, saveVehiclePhotoOrder, uploadAndRegisterPhotos } from "@/lib/photos/upload";
 import { matchBrand, matchModel, type Taxonomy } from "@/lib/vehicles/taxonomy";
+import { RUT_ERROR, formatRut, validateRut } from "@/lib/rut";
 
 
 const KINDS = [
@@ -402,6 +403,11 @@ export function DealershipVehicleForm({
       toast.error("Identifica a la persona que entrega el vehículo");
       return;
     }
+    if (!validateRut(form.ownerRut.trim())) {
+      setActiveTab("intake");
+      toast.error(RUT_ERROR);
+      return;
+    }
     if (!form.receivedAt || !form.locationId) {
       setActiveTab("intake");
       toast.error("Registra la fecha de ingreso y selecciona una sucursal");
@@ -517,10 +523,20 @@ export function DealershipVehicleForm({
       const stockCode = Number.isInteger(stockNumber) && stockNumber > 0
         ? `STK-${String(stockNumber).padStart(6, "0")}`
         : null;
-      toast.success(editing ? "Unidad actualizada" : stockCode ? `Vehículo ingresado como ${stockCode}` : "Vehículo ingresado al inventario");
       const savedAcquisitionId = String(data?.acquisition?.id || acquisition?.id || "");
+      const successMessage = editing ? "Unidad actualizada" : stockCode ? `Vehículo ingresado como ${stockCode}` : "Vehículo ingresado al inventario";
+      // El acta se ofrece como acción del aviso: un window.open después de un await no cuenta
+      // como gesto del usuario y Safari/Chrome móvil lo bloquean sin avisar.
       if (!editing && savedAcquisitionId) {
-        window.open(`/api/crm/acquisitions/${savedAcquisitionId}/inspection`, "_blank", "noopener,noreferrer");
+        toast.success(successMessage, {
+          duration: 15000,
+          action: {
+            label: "Ver acta",
+            onClick: () => window.open(`/api/crm/acquisitions/${savedAcquisitionId}/inspection`, "_blank", "noopener,noreferrer"),
+          },
+        });
+      } else {
+        toast.success(successMessage);
       }
       router.push("/vehiculos");
       router.refresh();
@@ -592,6 +608,10 @@ export function DealershipVehicleForm({
         toast.error("Identifica a la persona que entrega el vehículo");
         return;
       }
+      if (!validateRut(form.ownerRut.trim())) {
+        toast.error(RUT_ERROR);
+        return;
+      }
       if (isPurchase && !form.purchasePrice) {
         toast.error("Ingresa el precio pagado al particular");
         return;
@@ -618,7 +638,14 @@ export function DealershipVehicleForm({
   };
 
   return (
-    <form onSubmit={(event) => { event.preventDefault(); void submit(); }} className="space-y-4">
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (activeIndex < FORM_TABS.length - 1) advance();
+        else void submit();
+      }}
+      className="space-y-4"
+    >
       <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)] p-3">
         <div className="mb-2 flex items-center justify-between text-[11px] font-medium">
           <span>Paso {activeIndex + 1} de {FORM_TABS.length}</span>
@@ -627,8 +654,8 @@ export function DealershipVehicleForm({
         <div className="mb-3 h-1.5 overflow-hidden rounded-full bg-[var(--muted)]" role="progressbar" aria-label="Progreso del ingreso" aria-valuemin={1} aria-valuemax={FORM_TABS.length} aria-valuenow={activeIndex + 1}>
           <div className="h-full rounded-full bg-[var(--primary)] transition-[width] duration-300" style={{ width: `${((activeIndex + 1) / FORM_TABS.length) * 100}%` }} />
         </div>
-        <div className="overflow-x-auto">
-          <div role="tablist" aria-label="Secciones del vehículo" className="grid min-w-[500px] grid-cols-4 gap-1">
+        <div>
+          <div role="tablist" aria-label="Secciones del vehículo" className="grid gap-1" style={{ gridTemplateColumns: `repeat(${FORM_TABS.length}, minmax(0, 1fr))` }}>
           {FORM_TABS.map((tab, index) => {
             const active = tab.id === activeTab;
             const completed = index < activeIndex;
@@ -640,10 +667,10 @@ export function DealershipVehicleForm({
                 aria-selected={active}
                 aria-controls={`vehicle-tab-${tab.id}`}
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center justify-center gap-2 rounded-[var(--radius-md)] px-3 py-2.5 text-xs font-medium transition-colors ${active ? "bg-[var(--fm-navy)] text-white" : completed ? "bg-[var(--accent)] text-[var(--primary)]" : "text-[var(--muted-foreground)] hover:bg-[var(--muted)]"}`}
+                className={`flex items-center justify-center gap-1.5 rounded-[var(--radius-md)] px-2 py-2.5 text-xs font-medium transition-colors sm:gap-2 sm:px-3 ${active ? "bg-[var(--fm-navy)] text-white" : completed ? "bg-[var(--accent)] text-[var(--primary)]" : "text-[var(--muted-foreground)] hover:bg-[var(--muted)]"}`}
               >
                 <span className={`grid h-5 w-5 place-items-center rounded-full text-[10px] ${active ? "bg-white/15" : completed ? "bg-[var(--primary)] text-white" : "bg-[var(--muted)]"}`}>{index + 1}</span>
-                <tab.Icon className="h-3.5 w-3.5" />
+                <tab.Icon className="hidden h-3.5 w-3.5 min-[400px]:block" />
                 <span className="hidden sm:inline">{tab.label}</span>
                 <span className="sm:hidden">{tab.shortLabel}</span>
               </button>
@@ -666,6 +693,16 @@ export function DealershipVehicleForm({
                     placeholder="ABCD12"
                     disabled={lookingUp}
                     autoFocus={!editing}
+                    autoCapitalize="characters"
+                    autoCorrect="off"
+                    autoComplete="off"
+                    spellCheck={false}
+                    enterKeyHint="search"
+                    onKeyDown={(event) => {
+                      if (event.key !== "Enter") return;
+                      event.preventDefault();
+                      if (form.patent && !lookingUp) void lookupPlate();
+                    }}
                   />
                 </FormField>
                 <button
@@ -680,8 +717,8 @@ export function DealershipVehicleForm({
               </div>
               {lookingUp && <p role="status" className="text-xs text-[var(--muted-foreground)]">SimpleCar suele responder entre 1 y 2 segundos.</p>}
 
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                <FormField label="Marca" required>
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+                <div className="col-span-2 sm:col-span-1"><FormField label="Marca" required>
                   <SearchableSelect
                     value={form.brand}
                     selectedId={form.brandId}
@@ -694,8 +731,8 @@ export function DealershipVehicleForm({
                         : { ...current, brand: name, brandId: id, model: "", modelId: null }
                     ))}
                   />
-                </FormField>
-                <FormField label="Modelo" required>
+                </FormField></div>
+                <div className="col-span-2 sm:col-span-1"><FormField label="Modelo" required>
                   <SearchableSelect
                     value={form.model}
                     selectedId={form.modelId}
@@ -706,16 +743,16 @@ export function DealershipVehicleForm({
                     emptyHint="Escribe el modelo"
                     onChange={({ id, name }) => setForm((current) => ({ ...current, model: name, modelId: id }))}
                   />
-                </FormField>
-                <FormField label="Año" required><input type="number" value={form.year} onChange={(e) => update("year", e.target.value)} className={fieldInputClass} /></FormField>
+                </FormField></div>
+                <FormField label="Año" required><input type="number" inputMode="numeric" placeholder="2021" value={form.year} onChange={(e) => update("year", e.target.value)} className={fieldInputClass} /></FormField>
                 <FormField label="Tipo"><select value={form.vehicleType} onChange={(e) => update("vehicleType", e.target.value)} className={fieldInputClass}>{VEHICLE_TYPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></FormField>
-                <FormField label="Combustible"><select value={form.fuelType} onChange={(e) => update("fuelType", e.target.value)} className={fieldInputClass}><option value="">Sin especificar</option>{FUELS.map((value) => <option key={value}>{value}</option>)}</select></FormField>
-                <FormField label="Transmisión"><select value={form.transmission} onChange={(e) => update("transmission", e.target.value)} className={fieldInputClass}><option value="">Sin especificar</option>{TRANSMISSIONS.map((value) => <option key={value}>{value}</option>)}</select></FormField>
-                <FormField label="VIN / chasis"><input value={form.vin} onChange={(e) => update("vin", e.target.value.toUpperCase())} className={fieldInputClass} /></FormField>
-                <FormField label="N° de motor"><input value={form.engine} onChange={(e) => update("engine", e.target.value.toUpperCase())} className={fieldInputClass} /></FormField>
+                <FormField label="Combustible"><select value={form.fuelType} onChange={(e) => update("fuelType", e.target.value)} className={fieldInputClass}><option value="">Elegir</option>{FUELS.map((value) => <option key={value}>{value}</option>)}</select></FormField>
+                <FormField label="Transmisión"><select value={form.transmission} onChange={(e) => update("transmission", e.target.value)} className={fieldInputClass}><option value="">Elegir</option>{TRANSMISSIONS.map((value) => <option key={value}>{value}</option>)}</select></FormField>
+                <div className="col-span-2 sm:col-span-1"><FormField label="VIN / chasis"><input value={form.vin} onChange={(e) => update("vin", e.target.value.toUpperCase())} autoCapitalize="characters" autoCorrect="off" spellCheck={false} className={`${fieldInputClass} font-mono`} /></FormField></div>
+                <div className="col-span-2 sm:col-span-1"><FormField label="N° de motor"><input value={form.engine} onChange={(e) => update("engine", e.target.value.toUpperCase())} autoCapitalize="characters" autoCorrect="off" spellCheck={false} className={`${fieldInputClass} font-mono`} /></FormField></div>
                 <FormField label="Color"><input value={form.color} onChange={(e) => update("color", e.target.value)} className={fieldInputClass} /></FormField>
-                <FormField label="Puertas"><input type="number" min={1} max={8} value={form.doors} onChange={(e) => update("doors", e.target.value)} className={fieldInputClass} /></FormField>
-                <FormField label="Kilometraje"><input type="number" min={0} value={form.mileage} onChange={(e) => update("mileage", e.target.value)} className={fieldInputClass} /></FormField>
+                <FormField label="Puertas"><input type="number" inputMode="numeric" min={1} max={8} value={form.doors} onChange={(e) => update("doors", e.target.value)} className={fieldInputClass} /></FormField>
+                <div className="col-span-2 sm:col-span-1"><FormField label="Kilometraje"><input type="number" inputMode="numeric" min={0} value={form.mileage} onChange={(e) => update("mileage", e.target.value)} className={fieldInputClass} /></FormField></div>
               </div>
             </div>
           </Panel>}
@@ -745,9 +782,9 @@ export function DealershipVehicleForm({
               <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-[var(--muted-foreground)]"><FileText className="h-3.5 w-3.5" /> Particular que entrega el vehículo</p>
               <div className="grid gap-3 sm:grid-cols-2">
                 <FormField label="Nombre completo" required><input value={form.ownerName} onChange={(e) => update("ownerName", e.target.value)} className={fieldInputClass} /></FormField>
-                <FormField label="RUT"><input value={form.ownerRut} onChange={(e) => update("ownerRut", e.target.value)} className={fieldInputClass} /></FormField>
+                <FormField label="RUT"><input value={form.ownerRut} onChange={(e) => update("ownerRut", formatRut(e.target.value))} maxLength={12} autoComplete="off" spellCheck={false} placeholder="12.345.678-9" aria-invalid={!validateRut(form.ownerRut.trim())} className={`${fieldInputClass} ${form.ownerRut.replace(/[^\dkK]/g, "").length >= 8 && !validateRut(form.ownerRut.trim()) ? "border-red-400" : ""}`} /></FormField>
                 <FormField label="Teléfono"><input type="tel" value={form.ownerPhone} onChange={(e) => update("ownerPhone", e.target.value)} className={fieldInputClass} /></FormField>
-                <FormField label="Correo"><input type="email" value={form.ownerEmail} onChange={(e) => update("ownerEmail", e.target.value)} className={fieldInputClass} /></FormField>
+                <FormField label="Correo"><input type="email" inputMode="email" autoCapitalize="off" autoCorrect="off" value={form.ownerEmail} onChange={(e) => update("ownerEmail", e.target.value)} className={fieldInputClass} /></FormField>
               </div>
               <FormField label="Domicilio"><input value={form.ownerAddress} onChange={(e) => update("ownerAddress", e.target.value)} className={fieldInputClass} /></FormField>
 
@@ -884,7 +921,7 @@ export function DealershipVehicleForm({
 
         <aside className="space-y-4">
           {vehicle && preparation && <VehiclePreparationCard vehicleId={vehicle.id} initial={preparation} />}
-          <Panel title="Resumen de la unidad">
+          <Panel title="Resumen de la unidad" className="hidden xl:block">
             <div className="space-y-4 p-4 text-xs">
               <div><p className="text-[10px] uppercase tracking-wide text-[var(--muted-foreground)]">Vehículo</p><p className="mt-1 font-mono text-base font-semibold">{form.patent || "Sin patente"}</p><p className="mt-0.5 text-sm">{[form.brand, form.model, form.year].filter(Boolean).join(" ") || "Datos pendientes"}</p></div>
               <div className="grid grid-cols-2 gap-3 border-y border-[var(--border)] py-3"><div><p className="text-[10px] text-[var(--muted-foreground)]">Procedencia</p><p className="mt-0.5 font-medium">{KINDS.find((kind) => kind.value === form.kind)?.label}</p></div><div><p className="text-[10px] text-[var(--muted-foreground)]">Estado</p><p className="mt-0.5 font-medium">{STATUSES.find((status) => status.value === form.status)?.label}</p></div></div>
@@ -899,15 +936,15 @@ export function DealershipVehicleForm({
       </div>
 
       <div className="sticky bottom-[65px] z-20 flex items-center justify-between gap-3 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--card)] p-3 shadow-lg lg:bottom-3">
-        <Link href="/vehiculos" className="flex items-center gap-2 rounded-[var(--radius-md)] px-3 py-2 text-sm text-[var(--muted-foreground)]"><ArrowLeft className="h-4 w-4" />Cancelar</Link>
-        <div className="flex gap-2">
+        <Link href="/vehiculos" aria-label="Cancelar" className="flex shrink-0 items-center gap-2 rounded-[var(--radius-md)] px-2 py-2 text-sm text-[var(--muted-foreground)] sm:px-3"><ArrowLeft className="h-4 w-4" /><span className="hidden sm:inline">Cancelar</span></Link>
+        <div className="flex min-w-0 gap-2">
           {activeIndex > 0 && <button type="button" onClick={() => setActiveTab(FORM_TABS[activeIndex - 1].id)} className="rounded-[var(--radius-md)] border border-[var(--border)] px-4 py-2.5 text-sm">Atrás</button>}
           {activeIndex < FORM_TABS.length - 1 ? (
             <button type="button" onClick={advance} className="rounded-[var(--radius-md)] bg-[var(--primary)] px-5 py-2.5 text-sm font-medium text-white">Continuar</button>
           ) : (
             <button type="submit" disabled={saving} className="flex items-center gap-2 rounded-[var(--radius-md)] bg-[var(--primary)] px-5 py-2.5 text-sm font-medium text-white disabled:opacity-60">
               {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : editing ? <Building2 className="h-4 w-4" /> : <Car className="h-4 w-4" />}
-              {saving ? "Guardando..." : editing ? "Guardar cambios" : "Ingresar al inventario"}
+              {saving ? "Guardando..." : editing ? "Guardar cambios" : <>Ingresar<span className="hidden sm:inline"> al inventario</span></>}
             </button>
           )}
         </div>

@@ -2,6 +2,9 @@ import { crmErrorMessage, crmFetch } from "@/lib/api/crm-fetch";
 import { directUploadHeaders } from "@/lib/storage/direct-upload";
 
 const MAX_SIZE_MB = 5;
+/** Tope del archivo ORIGINAL cuando se comprime antes de subir: las fotos de cámara de un
+ *  teléfono actual pesan 5–15 MB y quedan bajo 1 MB al reducirlas a 1920 px. */
+export const PHOTO_SOURCE_MAX_MB = 30;
 const COMPRESS_MAX_DIMENSION = 1920;
 const COMPRESS_QUALITY = 0.82;
 const COMPRESS_TRIGGER_BYTES = 800 * 1024;
@@ -9,9 +12,9 @@ const COMPRESS_TRIGGER_BYTES = 800 * 1024;
 export const PHOTO_MAX = 10;
 export const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp";
 
-export function isValidPhoto(file: File): string | null {
+export function isValidPhoto(file: File, maxMb = MAX_SIZE_MB): string | null {
   if (!PHOTO_ACCEPT.split(",").includes(file.type)) return "Formato no soportado (usa JPG, PNG o WebP)";
-  if (file.size > MAX_SIZE_MB * 1024 * 1024) return `Supera ${MAX_SIZE_MB}MB`;
+  if (file.size > maxMb * 1024 * 1024) return `Supera ${maxMb}MB`;
   return null;
 }
 
@@ -48,6 +51,7 @@ export async function compressImage(file: File): Promise<File> {
 async function uploadOne(file: File): Promise<{ url: string; storagePath: string } | { error: string }> {
   try {
     const compressed = await compressImage(file);
+    if (compressed.size > MAX_SIZE_MB * 1024 * 1024) return { error: `Supera ${MAX_SIZE_MB}MB incluso reducida` };
     const extension = compressed.name.split(".").pop()?.toLowerCase() || "jpg";
     const filename = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extension}`;
     const signResponse = await crmFetch("/api/crm/storage/sign", {

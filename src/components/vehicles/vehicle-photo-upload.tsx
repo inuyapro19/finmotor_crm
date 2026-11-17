@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, GripVertical, ImagePlus, Star, X } from "lucide-react";
+import { Camera, ChevronLeft, ChevronRight, GripVertical, ImagePlus, Star, X } from "lucide-react";
 import { toast } from "sonner";
 
-import { PHOTO_ACCEPT, PHOTO_MAX, isValidPhoto, sortFilesByName } from "@/lib/photos/upload";
+import { PHOTO_ACCEPT, PHOTO_MAX, PHOTO_SOURCE_MAX_MB, isValidPhoto, sortFilesByName } from "@/lib/photos/upload";
 
 /** Foto ya guardada en el vehículo o archivo nuevo por subir. El orden de la lista es el orden final. */
 export type PhotoItem =
@@ -26,6 +26,7 @@ export function VehiclePhotoUpload({
   onChange: (items: PhotoItem[]) => void;
 }) {
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const cameraRef = useRef<HTMLInputElement | null>(null);
   const [draggingFiles, setDraggingFiles] = useState(false);
   const [dragKey, setDragKey] = useState<string | null>(null);
   const [overKey, setOverKey] = useState<string | null>(null);
@@ -50,7 +51,8 @@ export function VehiclePhotoUpload({
     // Orden por nombre de archivo: respeta la secuencia de la cámara aunque el navegador las
     // entregue en otro orden. Después se reordenan a mano si hace falta.
     for (const file of sortFilesByName(Array.from(incoming)).slice(0, remaining)) {
-      const error = isValidPhoto(file);
+      // Se comprimen a 1920 px antes de subir: el tope aplica al original, no a lo que se sube.
+      const error = isValidPhoto(file, PHOTO_SOURCE_MAX_MB);
       if (error) toast.error(`${file.name}: ${error}`);
       else valid.push(file);
     }
@@ -83,6 +85,36 @@ export function VehiclePhotoUpload({
           event.target.value = "";
         }}
       />
+      {/* En el teléfono abre la cámara trasera directo: el agente fotografía la unidad en el patio. */}
+      <input
+        ref={cameraRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        className="hidden"
+        onChange={(event) => {
+          if (event.target.files) addFiles(event.target.files);
+          event.target.value = "";
+        }}
+      />
+      <div className="grid grid-cols-2 gap-2 sm:hidden">
+        <button
+          type="button"
+          onClick={() => cameraRef.current?.click()}
+          disabled={items.length >= PHOTO_MAX}
+          className="flex h-12 items-center justify-center gap-2 rounded-[var(--radius-md)] bg-[var(--fm-navy)] text-sm font-medium text-white disabled:opacity-50"
+        >
+          <Camera className="h-4 w-4" />Tomar foto
+        </button>
+        <button
+          type="button"
+          onClick={() => inputRef.current?.click()}
+          disabled={items.length >= PHOTO_MAX}
+          className="flex h-12 items-center justify-center gap-2 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--card)] text-sm font-medium disabled:opacity-50"
+        >
+          <ImagePlus className="h-4 w-4" />Galería
+        </button>
+      </div>
       <div
         role="button"
         tabIndex={0}
@@ -101,16 +133,16 @@ export function VehiclePhotoUpload({
           setDraggingFiles(false);
           if (event.dataTransfer.files.length) addFiles(event.dataTransfer.files);
         }}
-        className={`cursor-pointer rounded-[var(--radius)] border-2 border-dashed px-5 py-8 text-center transition-colors ${draggingFiles ? "border-[var(--primary)] bg-[var(--accent)]" : "border-[var(--border)] bg-[var(--muted)]/30 hover:border-[var(--primary)]/60"}`}
+        className={`hidden cursor-pointer rounded-[var(--radius)] border-2 border-dashed px-5 py-8 text-center sm:block transition-colors ${draggingFiles ? "border-[var(--primary)] bg-[var(--accent)]" : "border-[var(--border)] bg-[var(--muted)]/30 hover:border-[var(--primary)]/60"}`}
       >
         <ImagePlus className="mx-auto h-7 w-7 text-[var(--muted-foreground)]" />
         <p className="mt-2 text-sm font-medium">Arrastra fotos o selecciónalas desde tu equipo</p>
-        <p className="mt-1 text-[11px] text-[var(--muted-foreground)]">JPG, PNG o WebP · Máximo 5MB · Hasta {PHOTO_MAX} fotos</p>
+        <p className="mt-1 text-[11px] text-[var(--muted-foreground)]">JPG, PNG o WebP · Las fotos grandes se reducen solas · Hasta {PHOTO_MAX} fotos</p>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
         <span>{items.length} de {PHOTO_MAX} fotos</span>
-        {items.length > 1 && <span>Arrastra las fotos o usa las flechas para ordenarlas. La primera es la portada.</span>}
+        {items.length > 1 && <span><span className="hidden sm:inline">Arrastra las fotos o usa las flechas</span><span className="sm:hidden">Usa las flechas</span> para ordenarlas. La primera es la portada.</span>}
       </div>
 
       {items.length > 0 && (

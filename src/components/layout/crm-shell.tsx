@@ -38,6 +38,8 @@ import { UserMenu } from "@/components/layout/user-menu";
 type NavItem = {
   href: string;
   label: string;
+  /** Rótulo corto para la barra inferior del teléfono. */
+  shortLabel?: string;
   icon: React.ComponentType<{ className?: string }>;
 };
 
@@ -47,7 +49,7 @@ type NavGroup = {
 };
 
 /** Destinos que caben en la barra inferior del teléfono (el resto vive en el menú de cuenta). */
-const MOBILE_HREFS = ["/solicitudes", "/", "/reportes"];
+const MOBILE_HREFS = ["/vehiculos", "/solicitudes", "/", "/reportes"];
 
 /** Dashboard va suelto, antes de cualquier grupo — es el único ítem sin rótulo encima. */
 const DASHBOARD_ITEM: NavItem = { href: "/", label: "Dashboard", icon: LayoutGrid };
@@ -61,7 +63,7 @@ function navGroups(role: CrmRole): NavGroup[] {
     {
       label: "ERP",
       items: [
-        { href: "/vehiculos", label: "Stock de vehículos", icon: Car },
+        { href: "/vehiculos", label: "Stock de vehículos", shortLabel: "Stock", icon: Car },
         { href: "/historial-stock", label: "Historial de stock", icon: History },
         { href: "/mayorista", label: "Marketplace proveedores", icon: Warehouse },
       ],
@@ -69,7 +71,7 @@ function navGroups(role: CrmRole): NavGroup[] {
     {
       label: "CRM",
       items: [
-        { href: "/solicitudes", label: "Canales de entrada", icon: Inbox },
+        { href: "/solicitudes", label: "Canales de entrada", shortLabel: "Canales", icon: Inbox },
         { href: "/captacion", label: "Captación de vehículos", icon: Car },
         { href: "/reportes", label: "Reportes", icon: BarChart3 },
       ],
@@ -298,7 +300,7 @@ export function CrmShell({
                 )}
               >
                 <item.icon className="h-5 w-5" />
-                {item.label}
+                {item.shortLabel ?? item.label}
               </Link>
             );
           })}
