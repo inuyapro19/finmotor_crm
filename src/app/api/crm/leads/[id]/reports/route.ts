@@ -29,7 +29,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     auth: true,
     // vehicleId elige la unidad cotizada (si falta, el backend usa la del lead).
     body: JSON.stringify({
-      reportType: body.reportType === "premium" ? "premium" : "standard",
+      // El estándar ya no se vende: todo informe pedido desde el lead es Premium.
+      reportType: "premium",
       ...(typeof body.vehicleId === "string" && body.vehicleId ? { vehicleId: body.vehicleId } : {}),
     }),
   });

@@ -37,7 +37,7 @@ export function ReportBatchForm({
   initialPlates?: string;
 }) {
   const [rawPlates, setRawPlates] = useState(initialPlates);
-  const [reportType, setReportType] = useState<ReportType>("standard");
+  const [reportType, setReportType] = useState<ReportType>("premium");
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<{
     requested: number;
@@ -220,7 +220,7 @@ export function ReportBatchForm({
             ) : (
               <p className="text-[11px] leading-relaxed text-[var(--muted-foreground)]">
                 Se usan primero los tokens de tu saldo; el resto se factura al cierre del ciclo según tu tarifa
-                (por defecto estándar $5.990 y premium $6.990).
+                (por defecto premium $6.990).
               </p>
             )}
           </div>

@@ -4,7 +4,7 @@
  * "Sacar informe" en un modal desde el historial: se pegan una o varias patentes y se piden
  * sin salir de la lista. Mismo endpoint que el lote de `/informes/create`.
  *
- * Prepago: descuenta tokens comprados (estándar 1, premium 2) y sin saldo no se envía.
+ * Prepago: descuenta tokens comprados (premium 2) y sin saldo no se envía.
  * Mensual: usa primero los tokens que tenga y el resto se factura al cierre del ciclo.
  */
 import { useState, useTransition } from "react";
@@ -35,7 +35,7 @@ export function ReportRequestDialog({
   const [, startTransition] = useTransition();
   const [open, setOpen] = useState(false);
   const [rawPlates, setRawPlates] = useState("");
-  const [reportType, setReportType] = useState<ReportType>("standard");
+  const [reportType, setReportType] = useState<ReportType>("premium");
   const [saving, setSaving] = useState(false);
   const { plates, duplicates } = parsePlates(rawPlates);
   const overLimit = plates.length > MAX_PLATES;

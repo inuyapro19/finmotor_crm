@@ -559,7 +559,7 @@ function StockPicker({
       const response = await crmFetch(`/api/crm/leads/${leadId}/reports`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reportType: "standard", vehicleId: item.id }),
+        body: JSON.stringify({ reportType: "premium", vehicleId: item.id }),
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok || !data?.report) {

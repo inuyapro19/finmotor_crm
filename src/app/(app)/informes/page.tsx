@@ -166,14 +166,13 @@ export default async function ReportsPage({
           <Notice tone="warn">{result.error}</Notice>
         </div>
       ) : (
-        <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+        <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
           <StatCard label="Generados" value={fmtNumber(summary.generated)} />
           <StatCard
             label="Del stock / fuera del stock"
             value={`${fmtNumber(summary.inStock)} / ${fmtNumber(summary.outOfStock)}`}
             hint="Patentes que coinciden con tu stock"
           />
-          <StatCard label="Estándar" value={fmtNumber(summary.standard)} hint="1 token por informe" />
           <StatCard label="Premium" value={fmtNumber(summary.premium)} hint="2 tokens por informe" />
           <StatCard label="Tokens usados" value={fmtNumber(summary.tokens)} />
           {prepaid ? (

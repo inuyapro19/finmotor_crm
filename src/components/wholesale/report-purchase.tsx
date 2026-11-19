@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * Compra del informe histórico de la unidad con MercadoPago: el proveedor elige Estándar o
- * Premium (mismos productos y precios que la ficha pública de finmotor.cl), paga en
+ * Compra del informe histórico de la unidad con MercadoPago: solo el Premium (mismo producto
+ * y precio que la ficha pública de finmotor.cl; el estándar ya no se vende), paga en
  * MercadoPago y vuelve a esta página. Al volver se verifica el pago con la API de MercadoPago
  * (vía backend) para no esperar al webhook.
  */
@@ -17,15 +17,16 @@ import { wholesaleRequest } from "@/lib/wholesale-upload";
 
 export function ReportPurchase({
   listing,
-  products,
+  products: allProducts,
   disabled,
 }: {
   listing: WholesaleListing;
   products: ReportProduct[];
   disabled?: boolean;
 }) {
+  const products = allProducts.filter((product) => product.reportType === "premium");
   const pendingTier = listing.report.state === "pending_payment" ? listing.report.tier : null;
-  const [tier, setTier] = useState<ReportTier>(pendingTier ?? "standard");
+  const [tier, setTier] = useState<ReportTier>("premium");
   const [paying, setPaying] = useState(false);
   const base = `/api/proveedor/listings/${listing.id}`;
 
@@ -47,7 +48,7 @@ export function ReportPurchase({
 
   return (
     <div className="space-y-3">
-      <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Tipo de informe">
+      <div className="grid gap-2" role="radiogroup" aria-label="Tipo de informe">
         {products.map((product) => {
           const active = tier === product.reportType;
           return (

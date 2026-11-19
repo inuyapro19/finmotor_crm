@@ -35,7 +35,7 @@ export function ReportActions({
       const res = await crmFetch(`/api/crm/leads/${leadId}/reports`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reportType: "standard" }),
+        body: JSON.stringify({ reportType: "premium" }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {

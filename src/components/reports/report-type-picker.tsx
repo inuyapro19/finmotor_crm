@@ -1,11 +1,9 @@
 "use client";
 
 import type { ReportType } from "@/lib/data/crm";
-import { REPORT_TYPE_INFO, reportCostLabel } from "@/lib/report-pricing";
+import { REPORT_TYPE_INFO, SELLABLE_REPORT_TYPES, reportCostLabel } from "@/lib/report-pricing";
 
-const TYPES: ReportType[] = ["standard", "premium"];
-
-/** Elegir Estándar o Premium, con el costo según el plan de la automotora. */
+/** Tipo de informe a pedir (hoy solo Premium), con el costo según el plan de la automotora. */
 export function ReportTypePicker({
   value,
   onChange,
@@ -20,8 +18,8 @@ export function ReportTypePicker({
   return (
     <fieldset>
       <legend className="mb-1.5 text-xs font-medium">Tipo de informe</legend>
-      <div className="grid grid-cols-2 gap-2">
-        {TYPES.map((type) => {
+      <div className={`grid gap-2 ${SELLABLE_REPORT_TYPES.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
+        {SELLABLE_REPORT_TYPES.map((type) => {
           const selected = value === type;
           return (
             <button

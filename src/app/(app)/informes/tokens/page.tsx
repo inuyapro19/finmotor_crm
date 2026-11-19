@@ -41,7 +41,7 @@ export default async function ReportTokensPage({
     <>
       <PageHeader
         title="Tokens de informes"
-        subtitle="Cada informe estándar usa 1 token y cada premium 2. Recarga tu saldo con MercadoPago."
+        subtitle="Cada informe Premium usa 2 tokens. Recarga tu saldo con MercadoPago."
         action={
           <Link
             href="/informes"
@@ -81,7 +81,7 @@ export default async function ReportTokensPage({
                 <span className="text-base font-medium">{wallet.balance === 1 ? "token" : "tokens"}</span>
               </p>
               <p className="mt-2 text-xs text-[var(--muted-foreground)]">
-                Alcanza para {fmtNumber(wallet.balance)} estándar o {fmtNumber(Math.floor(wallet.balance / 2))} premium.
+                Alcanza para {fmtNumber(Math.floor(wallet.balance / 2))} {Math.floor(wallet.balance / 2) === 1 ? "informe" : "informes"} Premium.
               </p>
               {wallet.plan && (
                 <p className="mt-3 text-xs">
@@ -93,7 +93,7 @@ export default async function ReportTokensPage({
               {wallet.billingMode === "postpaid" ? (
                 <Notice>
                   Tu automotora está en el plan mensual. Los tokens de tu saldo se usan primero y, cuando se acaban,
-                  los informes se facturan al cierre del ciclo (por defecto estándar $5.990 y premium $6.990).
+                  los informes se facturan al cierre del ciclo (por defecto premium $6.990).
                 </Notice>
               ) : (
                 <Notice>

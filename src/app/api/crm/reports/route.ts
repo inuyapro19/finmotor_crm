@@ -3,7 +3,8 @@ import { NextResponse } from "next/server";
 import { apiFetch } from "@/lib/api/client";
 import { canWrite, requireCrmApiSession } from "@/lib/auth/session";
 
-const REPORT_TYPES = new Set(["standard", "premium"]);
+// Solo se pide el Premium: el estándar ya no se vende.
+const REPORT_TYPES = new Set(["premium"]);
 
 export async function GET(request: Request) {
   const auth = await requireCrmApiSession();
