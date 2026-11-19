@@ -6,7 +6,7 @@ import type { ReportType } from "@/lib/data/crm";
  *
  * - Prepago: descuenta tokens comprados (premium 2; el estándar, ya no vendido, usaba 1).
  * - Mensual (postpago): se factura al cierre del ciclo con la tarifa de la automotora; sin
- *   tarifa propia, premium $6.990.
+ *   tarifa propia, premium $5.990 (2 tokens = 1 informe).
  */
 /**
  * Tipos que se pueden pedir hoy: solo el Premium. El estándar ya no se vende; su tipo se
@@ -16,7 +16,7 @@ export const SELLABLE_REPORT_TYPES: ReportType[] = ["premium"];
 
 export const REPORT_TOKEN_COST: Record<ReportType, number> = { standard: 1, premium: 2 };
 
-export const POSTPAID_DEFAULT_PRICE_CLP: Record<ReportType, number> = { standard: 5_990, premium: 6_990 };
+export const POSTPAID_DEFAULT_PRICE_CLP: Record<ReportType, number> = { standard: 5_990, premium: 5_990 };
 
 export const REPORT_TYPE_INFO: Record<ReportType, { label: string; description: string }> = {
   standard: { label: "Estándar", description: "Dueños, multas y deudas del vehículo." },

@@ -220,7 +220,7 @@ export function ReportBatchForm({
             ) : (
               <p className="text-[11px] leading-relaxed text-[var(--muted-foreground)]">
                 Se usan primero los tokens de tu saldo; el resto se factura al cierre del ciclo según tu tarifa
-                (por defecto premium $6.990).
+                (por defecto $5.990 por informe Premium).
               </p>
             )}
           </div>
