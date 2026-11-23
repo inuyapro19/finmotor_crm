@@ -34,6 +34,9 @@ export function ScrollSyncedTable({
 
     const syncSpacerWidth = () => {
       spacerEl.style.width = `${scrollEl.scrollWidth}px`;
+      // Recorta la barra horizontal nativa (el contenedor externo la deja fuera): la única
+      // visible es la del pie. Se mide porque su alto varía por navegador y SO.
+      scrollEl.style.marginBottom = `-${scrollEl.offsetHeight - scrollEl.clientHeight}px`;
     };
     syncSpacerWidth();
 
@@ -72,8 +75,10 @@ export function ScrollSyncedTable({
 
   return (
     <>
-      <div ref={scrollRef} className={`${maxHeightClass} overflow-auto border-b border-[var(--border)]`}>
-        {children}
+      <div className="overflow-hidden border-b border-[var(--border)]">
+        <div ref={scrollRef} className={`${maxHeightClass} overflow-auto`}>
+          {children}
+        </div>
       </div>
 
       <div className="sticky bottom-16 z-20 border-b border-[var(--border)] bg-[var(--card)] shadow-[0_-2px_6px_rgba(7,29,86,0.06)] lg:bottom-0">

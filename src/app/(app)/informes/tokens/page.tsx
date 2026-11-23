@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { ArrowLeft, Coins } from "lucide-react";
 
+import { TokenBankPayment } from "@/components/reports/token-bank-payment";
 import { TokenPackButton } from "@/components/reports/token-pack-button";
 import { TokenPurchaseReturn } from "@/components/reports/token-purchase-return";
 import { EmptyState, Notice, PageHeader, Panel, Pill } from "@/components/ui/primitives";
 import { canWrite, requireCrmSession } from "@/lib/auth/session";
-import { getReportWallet, type ReportTokenMovement, type ReportTokenPurchase } from "@/lib/data/crm";
+import { getBankInstructions, getReportWallet, type ReportTokenMovement, type ReportTokenPurchase } from "@/lib/data/crm";
 import { fmtCLP, fmtDateTime, fmtNumber, fmtPlate } from "@/lib/format";
 
 const MOVEMENT_LABEL: Record<ReportTokenMovement["reason"], string> = {
@@ -31,7 +32,10 @@ export default async function ReportTokensPage({
 }) {
   const sp = await searchParams;
   const session = await requireCrmSession();
-  const wallet = await getReportWallet(session.dealership.id);
+  const [wallet, bank] = await Promise.all([
+    getReportWallet(session.dealership.id),
+    getBankInstructions(session.dealership.id),
+  ]);
   const writable = canWrite(session.role);
   const returning = sp.compra && UUID_RE.test(sp.compra) ? sp.compra : null;
   const mpPaymentId = sp.payment_id && /^\d{1,40}$/.test(sp.payment_id) ? sp.payment_id : null;
@@ -41,7 +45,7 @@ export default async function ReportTokensPage({
     <>
       <PageHeader
         title="Tokens de informes"
-        subtitle="Cada informe Premium usa 2 tokens. Recarga tu saldo con MercadoPago."
+        subtitle={`Cada informe Premium usa 2 tokens. Recarga tu saldo con MercadoPago${bank.available ? " o transferencia" : ""}.`}
         action={
           <Link
             href="/informes"
@@ -126,6 +130,9 @@ export default async function ReportTokensPage({
                     <p className="mb-4 text-xs text-[var(--muted-foreground)]">{fmtCLP(pack.pricePerTokenClp)} por token</p>
                     <div className="mt-auto">
                       <TokenPackButton packId={pack.id} disabled={!writable} />
+                      {bank.available && (
+                        <TokenBankPayment packId={pack.id} packName={pack.name} priceClp={pack.priceClp} bank={bank} disabled={!writable} />
+                      )}
                     </div>
                   </div>
                 ))}
@@ -156,9 +163,22 @@ export default async function ReportTokensPage({
                           {fmtDateTime(purchase.paidAt ?? purchase.createdAt)}
                           {purchase.requestedByName ? ` · ${purchase.requestedByName}` : ""}
                         </p>
+                        {purchase.bankStatus === "rejected" && purchase.bankReviewNote && (
+                          <p className="text-xs text-red-700">Pago rechazado: {purchase.bankReviewNote}</p>
+                        )}
+                        {purchase.receiptId && (
+                          <a
+                            href={`/api/crm/finance/receipts/${purchase.receiptId}/pdf`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-xs font-medium text-[var(--primary)] hover:underline"
+                          >
+                            Ver comprobante {purchase.receiptCode}
+                          </a>
+                        )}
                       </div>
                       <Pill variant={PURCHASE_STATUS[purchase.status].variant}>
-                        {PURCHASE_STATUS[purchase.status].label}
+                        {purchase.bankStatus === "submitted" ? "Validando pago" : PURCHASE_STATUS[purchase.status].label}
                       </Pill>
                     </li>
                   ))}

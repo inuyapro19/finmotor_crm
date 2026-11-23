@@ -633,7 +633,35 @@ export type ReportTokenPurchase = {
   requestedByName: string | null;
   createdAt: string | null;
   paidAt: string | null;
+  paymentMethod: string | null;
+  bankStatus: "submitted" | "approved" | "rejected" | null;
+  bankReviewNote: string | null;
+  receiptId: string | null;
+  receiptCode: string | null;
 };
+
+export type BankInstructions =
+  | { available: false }
+  | {
+      available: true;
+      bankName: string;
+      accountType: string;
+      accountNumber: string;
+      holderName: string;
+      holderRut: string;
+      notifyEmail: string | null;
+    };
+
+export async function getBankInstructions(organizationId: string): Promise<BankInstructions> {
+  try {
+    const data = await backendJson<{ ok: boolean; bank?: BankInstructions }>(
+      `/backoffice/finance/organizations/${encodeURIComponent(organizationId)}/bank-instructions`,
+    );
+    return data.bank ?? { available: false };
+  } catch {
+    return { available: false };
+  }
+}
 
 export type ReportTokenMovement = {
   id: string;
