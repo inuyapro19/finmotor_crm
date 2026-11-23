@@ -11,8 +11,8 @@ export default async function NewSourcingPage({ searchParams }: { searchParams: 
   const result = leadId ? await getLeadDetail(leadId) : null;
   if (leadId && !result) notFound();
   const lead = result?.lead;
-  return <><PageHeader title="Nueva captación" /><SourcingForm relatedLeadId={leadId} initialDetails={lead ? {
+  return <div className="mx-auto max-w-5xl"><PageHeader title="Nueva captación" subtitle="Registra el contacto y completa la tasación durante la negociación. El vehículo entra al stock al confirmar su recepción." /><SourcingForm relatedLeadId={leadId} initialDetails={lead ? {
     ownerName: lead.contactName, ownerRut: lead.contactRut, ownerPhone: lead.contactPhone,
     ownerEmail: lead.contactEmail, tradeInValue: lead.tradeInAmount,
-  } : undefined} /></>;
+  } : undefined} /></div>;
 }
