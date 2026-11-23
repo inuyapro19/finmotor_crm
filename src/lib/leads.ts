@@ -79,6 +79,10 @@ export type Lead = {
   paymentMode: "cash" | "financing" | null;
   financeStatus: "approved" | "rejected" | null;
   transferStatus: string | null;
+  /** Contrato de compraventa de respaldo: obligatorio antes de enviar la transferencia. */
+  contractId: string | null;
+  contractStatus: string | null;
+  contractCreatedAt: string | null;
 };
 
 /** Entrada de la bitácora del lead (`lead_activities`). */
@@ -177,6 +181,9 @@ export type BackendCrmLead = {
   paymentMode?: string | null;
   financeStatus?: string | null;
   transferStatus?: string | null;
+  contractId?: string | null;
+  contractStatus?: string | null;
+  contractCreatedAt?: string | null;
 };
 
 export function fromCrmLead(raw: BackendCrmLead): Lead {
@@ -221,6 +228,9 @@ export function fromCrmLead(raw: BackendCrmLead): Lead {
     paymentMode: (raw.paymentMode as Lead["paymentMode"]) ?? null,
     financeStatus: (raw.financeStatus as Lead["financeStatus"]) ?? null,
     transferStatus: raw.transferStatus ?? null,
+    contractId: raw.contractId ?? null,
+    contractStatus: raw.contractStatus ?? null,
+    contractCreatedAt: raw.contractCreatedAt ?? null,
   };
 }
 
@@ -368,6 +378,9 @@ export function normalizeLead(raw: BackendLead): Lead {
     paymentMode: null,
     financeStatus: null,
     transferStatus: null,
+    contractId: null,
+    contractStatus: null,
+    contractCreatedAt: null,
   };
 }
 

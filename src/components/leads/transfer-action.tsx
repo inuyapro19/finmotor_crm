@@ -102,6 +102,8 @@ export function TransferAction({ lead, canManageTransfers }: { lead: Lead; canMa
         if (data.reason === "requirements_missing" && Array.isArray(data.missing)) {
           setMissing(data.missing);
           toast.error("Faltan requisitos para transferir");
+        } else if (data.reason === "contract_required") {
+          toast.error("Primero genera el contrato de respaldo");
         } else if (data.reason === "credit_pending") {
           toast.error("El crédito todavía no está aprobado");
         } else if (data.reason === "credit_rejected") {
@@ -156,7 +158,8 @@ export function TransferAction({ lead, canManageTransfers }: { lead: Lead; canMa
   const paymentDone = lead.purchaseStatus ? READY_STATUSES.has(lead.purchaseStatus) : false;
   const financing = lead.paymentMode === "financing";
   const creditOk = !financing || lead.financeStatus === "approved";
-  const ready = saleClosed && paymentDone && creditOk;
+  const contractReady = Boolean(lead.contractId);
+  const ready = saleClosed && paymentDone && creditOk && contractReady;
 
   if (!canManageTransfers) {
     return (
@@ -174,7 +177,9 @@ export function TransferAction({ lead, canManageTransfers }: { lead: Lead; canMa
             ? "Falta cotizar y cobrar antes de transferir."
             : financing && !creditOk
               ? "Falta que la financiera apruebe el crédito."
-              : "Falta registrar el pago recibido."}
+              : !paymentDone
+                ? "Falta registrar el pago recibido."
+                : "Primero genera el contrato de respaldo."}
         </Notice>
       )}
       {missing.length > 0 && (
@@ -189,7 +194,7 @@ export function TransferAction({ lead, canManageTransfers }: { lead: Lead; canMa
       {paymentNotice && <Notice tone="warn">{paymentNotice}</Notice>}
       <button
         onClick={() => void start()}
-        disabled={sending || pending}
+        disabled={sending || pending || !contractReady}
         className="flex w-full items-center justify-center gap-2 rounded-[var(--radius-md)] bg-[var(--primary)] px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50"
       >
         {sending || pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Repeat className="h-4 w-4" />}

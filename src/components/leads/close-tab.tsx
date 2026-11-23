@@ -9,6 +9,7 @@
 import type { ReactNode } from "react";
 import { Files } from "lucide-react";
 import { Panel, Pill, type PillVariant } from "@/components/ui/primitives";
+import { ContractAction } from "@/components/leads/contract-action";
 import { CreditDecision } from "@/components/leads/credit-decision";
 import { PaymentForm } from "@/components/leads/payment-form";
 import { ReportActions } from "@/components/leads/report-actions";
@@ -133,8 +134,17 @@ export function CloseTab({
 
       <Step
         number={++step}
+        title="Contrato de respaldo"
+        subtitle="Obligatorio antes de transferir · no requiere firma"
+        status={lead.contractId ? { label: "Generado", variant: "success" } : { label: "Pendiente", variant: "neutral" }}
+      >
+        <ContractAction lead={lead} canWrite={canWrite} />
+      </Step>
+
+      <Step
+        number={++step}
         title="Transferencia"
-        subtitle="Contrato, cédulas y registro vía Nexocar"
+        subtitle="Cédulas y registro vía Nexocar"
         status={
           lead.transferStatus
             ? transferStatus(lead.transferStatus)
