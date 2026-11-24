@@ -5,37 +5,15 @@ import { useRouter } from "next/navigation";
 import { Gavel, Timer, Trophy, TrendingUp, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 
+import { remainingLabel, useRemaining } from "@/components/wholesale/auction-countdown";
 import { fmtCLP } from "@/lib/format";
 import { wholesaleRequest } from "@/lib/wholesale-upload";
-import { SOFT_CLOSE_MINUTES, type WholesaleListing } from "@/lib/wholesale";
+import type { WholesaleListing } from "@/lib/wholesale";
 
 /** Segundos en que la puja queda en espera antes de enviarse (la puja es vinculante). */
 const UNDO_SECONDS = 3;
 
-function remainingLabel(ms: number): string {
-  if (ms <= 0) return "Cerrada";
-  const s = Math.floor(ms / 1000);
-  const d = Math.floor(s / 86400);
-  const h = Math.floor((s % 86400) / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  if (d > 0) return `${d}d ${h}h`;
-  if (h > 0) return `${h}h ${m}m`;
-  return `${m}m ${String(s % 60).padStart(2, "0")}s`;
-}
-
-/** Reloj de cierre sincronizado con la hora del servidor (no con el reloj del equipo). */
-function useRemaining(endsAt: string, serverTime: string): number {
-  const offset = useRef(new Date(serverTime).getTime() - Date.now());
-  const [now, setNow] = useState(() => Date.now() + offset.current);
-  useEffect(() => {
-    offset.current = new Date(serverTime).getTime() - Date.now();
-  }, [serverTime]);
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now() + offset.current), 1000);
-    return () => window.clearInterval(timer);
-  }, []);
-  return new Date(endsAt).getTime() - now;
-}
+const NO_TIME = "1970-01-01T00:00:00Z";
 
 /**
  * Puja en un clic: el monto ya viene calculado (mínimo siguiente) y hay atajos de incremento.
@@ -47,7 +25,7 @@ export function QuickBid({ listing, canBuy, compact = false }: {
 }) {
   const router = useRouter();
   const auction = listing.auction;
-  const remaining = useRemaining(auction?.endsAt ?? new Date().toISOString(), auction?.serverTime ?? new Date().toISOString());
+  const remaining = useRemaining(auction?.endsAt ?? NO_TIME, auction?.serverTime ?? NO_TIME);
   const [pending, setPending] = useState<{ amount: number; left: number } | null>(null);
   const [sending, setSending] = useState(false);
   const timer = useRef<number | null>(null);
@@ -116,24 +94,27 @@ export function QuickBid({ listing, canBuy, compact = false }: {
 
   return (
     <div onClick={stop} className={compact ? "space-y-2" : "space-y-3"} aria-live="polite">
-      <div className="flex items-center justify-between gap-2 text-xs">
-        <span className="inline-flex items-center gap-1 font-semibold" style={{ color: remaining < 3600_000 ? "#b91c1c" : "var(--fm-ink-500)" }}>
-          <Timer className="h-3.5 w-3.5" /> {open ? `Cierra en ${remainingLabel(remaining)}` : "Cerrada · adjudicando"}
-        </span>
-        {auction.isLeading && (
-          <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold" style={{ background: "#dcfce7", color: "#166534" }}>
-            <Trophy className="h-3 w-3" /> Vas ganando
+      {/* En la ficha, el resumen de la subasta ya muestra el reloj y tu posición. */}
+      {compact && (
+        <div className="flex items-center justify-between gap-2 text-xs">
+          <span className="inline-flex items-center gap-1 font-semibold" style={{ color: remaining < 3600_000 ? "#b91c1c" : "var(--fm-ink-500)" }}>
+            <Timer className="h-3.5 w-3.5" /> {open ? `Cierra en ${remainingLabel(remaining)}` : "Cerrada · adjudicando"}
           </span>
-        )}
-        {outbid && (
-          <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold" style={{ background: "#fee2e2", color: "#991b1b" }}>
-            <TrendingUp className="h-3 w-3" /> Te superaron
-          </span>
-        )}
-        {!auction.isLeading && !outbid && (
-          <span style={{ color: "var(--fm-ink-400)" }}>{auction.bidCount} {auction.bidCount === 1 ? "puja" : "pujas"}</span>
-        )}
-      </div>
+          {auction.isLeading && (
+            <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold" style={{ background: "#dcfce7", color: "#166534" }}>
+              <Trophy className="h-3 w-3" /> Vas ganando
+            </span>
+          )}
+          {outbid && (
+            <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold" style={{ background: "#fee2e2", color: "#991b1b" }}>
+              <TrendingUp className="h-3 w-3" /> Te superaron
+            </span>
+          )}
+          {!auction.isLeading && !outbid && (
+            <span style={{ color: "var(--fm-ink-400)" }}>{auction.bidCount} {auction.bidCount === 1 ? "puja" : "pujas"}</span>
+          )}
+        </div>
+      )}
 
       {canBid && (pending ? (
         <button type="button" onClick={cancel}
@@ -162,15 +143,14 @@ export function QuickBid({ listing, canBuy, compact = false }: {
           )}
         </>
       ))}
-      {open && (auction.extensions ?? 0) > 0 && (
+      {compact && open && (auction.extensions ?? 0) > 0 && (
         <p className="text-xs font-semibold" style={{ color: "#b45309" }}>
           Cierre extendido por pujas de último minuto.
         </p>
       )}
       {!compact && canBid && (
         <p className="text-xs" style={{ color: "var(--fm-ink-500)" }}>
-          La puja es vinculante: tienes {UNDO_SECONDS} segundos para cancelarla antes de que se envíe. Gana la mayor puja al cierre;
-          si alguien puja en los últimos {SOFT_CLOSE_MINUTES} minutos, el cierre se extiende {SOFT_CLOSE_MINUTES} minutos.
+          La puja es vinculante. Tienes {UNDO_SECONDS} segundos para cancelarla antes de que se envíe.
         </p>
       )}
       {!canBuy && !compact && (

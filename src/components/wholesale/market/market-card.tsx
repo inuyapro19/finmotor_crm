@@ -6,7 +6,7 @@
  * por el proveedor. Si cambia la tarjeta de la web, hay que replicar el cambio aquí.
  */
 import Link from "next/link";
-import { ArrowRight, Calendar, Car, Cog, FileCheck2, Fuel, Gauge, MapPin, MessageSquareMore } from "lucide-react";
+import { ArrowRight, Calendar, Car, Cog, FileCheck2, Fuel, Gauge, Gavel, MapPin } from "lucide-react";
 
 import { QuickBid } from "@/components/wholesale/quick-bid";
 import { DEAL_STATUS, REPORT_TIER_LABEL, VEHICLE_TYPES, type WholesaleListing } from "@/lib/wholesale";
@@ -29,7 +29,7 @@ function safeImageUrl(url: string | null | undefined) {
 
 function dealLabel(item: WholesaleListing): string | null {
   if (item.auction) {
-    const labels = { open: "Subasta abierta", awarded: "Adjudicada", completed: "Completada", no_bids: "Sin pujas", cancelled: "Cancelada" };
+    const labels = { open: "En vivo", awarded: "Adjudicada", completed: "Completada", no_bids: "Sin pujas", cancelled: "Cancelada" };
     return labels[item.auction.status];
   }
   if (!item.myDeal) return null;
@@ -67,7 +67,7 @@ export function MarketCard({ item, listView = false, canBuy = false }: { item: W
               </span>
               {deal && (
                 <span className="fm-badge text-[10px] font-semibold shadow-sm" style={{ background: "var(--fm-lime-500)", color: "var(--fm-navy)" }}>
-                  <MessageSquareMore className="h-2.5 w-2.5" /> {deal}
+                  <Gavel className="h-2.5 w-2.5" /> {deal}
                 </span>
               )}
             </div>
@@ -128,13 +128,10 @@ export function MarketCard({ item, listView = false, canBuy = false }: { item: W
           <div className="absolute right-3 top-3 flex flex-col items-end gap-1.5">
             {deal && (
               <span className="fm-badge text-[11px] font-semibold shadow-sm" style={{ background: "var(--fm-lime-500)", color: "var(--fm-navy)" }}>
-                <MessageSquareMore className="h-3 w-3" />
+                <Gavel className="h-3 w-3" />
                 {deal}
               </span>
             )}
-            <span className="fm-badge text-[11px] font-semibold shadow-sm" style={{ background: "var(--fm-white)", color: "var(--fm-ink-700)" }}>
-              Usado
-            </span>
           </div>
         </div>
 
@@ -169,7 +166,9 @@ export function MarketCard({ item, listView = false, canBuy = false }: { item: W
             <div>
               {item.auction && (
                 <span className="block text-[10px]" style={{ color: "var(--fm-ink-400)" }}>
-                  {item.auction.highestAmount == null ? "Precio base" : "Puja actual"}
+                  {item.auction.status === "awarded" || item.auction.status === "completed"
+                    ? "Adjudicada en"
+                    : item.auction.highestAmount == null ? "Precio base" : "Puja actual"}
                 </span>
               )}
               <p className="fm-display fm-num text-xl font-bold" style={{ letterSpacing: "-0.01em", color: "var(--fm-teal-600)" }}>

@@ -303,7 +303,7 @@ function FilterSection({ label, icon, children }: { label: string; icon?: React.
 // ─────────────────────────────────────────────────────────────── VehicleToolbar
 export function MarketToolbar({ total, showing, leading }: { total: number; showing: number; leading?: ReactNode }) {
   const { searchParams, updateParams } = useMarketNavigation();
-  const currentSort = searchParams.get("sort") || "recent";
+  const currentSort = searchParams.get("sort") || "ending";
   const currentView = searchParams.get("view") || "grid";
 
   return (
@@ -319,7 +319,7 @@ export function MarketToolbar({ total, showing, leading }: { total: number; show
         </p>
       </div>
       <div className="flex items-center gap-2">
-        <select value={currentSort} onChange={(e) => updateParams({ sort: e.target.value === "recent" ? undefined : e.target.value })}
+        <select value={currentSort} onChange={(e) => updateParams({ sort: e.target.value === "ending" ? undefined : e.target.value })}
           className="h-9 rounded-xl border px-3 text-sm font-medium focus:outline-none"
           style={{ borderColor: "var(--fm-border)", background: "#fff", color: "var(--fm-teal-600)", minWidth: 200 }}>
           {MARKET_SORTS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}

@@ -1,8 +1,8 @@
 /**
- * Cómo funciona la negociación mayorista, con el paso en que va la automotora resaltado.
- * Refleja las reglas del backend (`wholesale/domain/rules.py`): oferta ↔ contraoferta hasta
- * que una parte acepta; el trato reserva la unidad; pago y transferencia ocurren fuera de
- * Finmotor; con las dos confirmaciones la unidad entra al stock de la automotora.
+ * Cómo funciona la subasta mayorista, con el paso en que va la automotora resaltado.
+ * Refleja las reglas del backend (`wholesale/application/auctions.py`): la mayor puja gana al
+ * cierre y reserva la unidad; pago y transferencia ocurren fuera de Finmotor; con las dos
+ * confirmaciones la unidad entra al stock de la automotora.
  */
 import { Check } from "lucide-react";
 
@@ -17,16 +17,17 @@ const STEPS: [string, string][] = [
 ];
 
 /** Índice del paso en curso (0..4); 5 = completado. */
-export function currentStep(deal: WholesaleDeal | null): number {
-  if (!deal || deal.status === "rejected" || deal.status === "cancelled") return 0;
+export function currentStep(deal: WholesaleDeal | null, hasBid = false): number {
+  if (!deal) return hasBid ? 2 : 0;
+  if (deal.status === "rejected" || deal.status === "cancelled") return 0;
   if (deal.status === "negotiating") return 1;
   if (deal.status === "agreed") return deal.supplierConfirmedAt ? 4 : 3;
   if (deal.status === "completed") return 5;
   return 0;
 }
 
-export function NegotiationSteps({ deal }: { deal: WholesaleDeal | null }) {
-  const step = currentStep(deal);
+export function NegotiationSteps({ deal, hasBid = false }: { deal: WholesaleDeal | null; hasBid?: boolean }) {
+  const step = currentStep(deal, hasBid);
   return (
     <ol className="space-y-0">
       {STEPS.map(([title, text], i) => {

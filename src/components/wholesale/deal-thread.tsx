@@ -70,11 +70,11 @@ export function DealThread({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           {title && <p className="truncate text-sm font-semibold">{title}</p>}
-          <Pill variant={status.variant}>{status.label}</Pill>
+          <Pill variant={status.variant}>{deal.auctionId && deal.status === "agreed" ? "Adjudicada · entrega pendiente" : status.label}</Pill>
         </div>
         {deal.agreedAmount != null && (
           <p className="text-sm">
-            Monto pactado <span className="font-semibold tabular-nums">{fmtCLP(deal.agreedAmount)}</span>
+            {deal.auctionId ? "Monto adjudicado" : "Monto pactado"} <span className="font-semibold tabular-nums">{fmtCLP(deal.agreedAmount)}</span>
           </p>
         )}
       </div>
@@ -91,7 +91,7 @@ export function DealThread({
               )}
             />
             <p className="text-sm">
-              <span className="font-medium">{eventLabel(event, side)}</span>
+              <span className="font-medium">{deal.auctionId && event.event === "accepted" ? "Subasta adjudicada" : eventLabel(event, side)}</span>
               {event.amount != null && <span className="ml-1 tabular-nums">· {fmtCLP(event.amount)}</span>}
             </p>
             {event.message && <p className="text-xs text-[var(--muted-foreground)]">“{event.message}”</p>}
@@ -244,7 +244,7 @@ export function DealThread({
           </div>
         ) : (
           <button onClick={() => setAskCancel(true)} className="text-xs text-red-700 underline">
-            {deal.status === "agreed" ? "Cancelar el trato" : "Cancelar la negociación"}
+            {deal.auctionId ? "Cancelar la adjudicación" : deal.status === "agreed" ? "Cancelar el trato" : "Cancelar la negociación"}
           </button>
         )
       )}

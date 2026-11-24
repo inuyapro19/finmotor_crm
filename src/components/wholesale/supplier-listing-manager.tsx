@@ -18,6 +18,7 @@ import { uploadPrivate, wholesaleRequest } from "@/lib/wholesale-upload";
 import { AuctionSummary } from "@/components/wholesale/auction-panel";
 import { CurrencyInput } from "@/components/ui/currency-input";
 import { fieldInputClass } from "@/components/ui/form-dialog";
+import { fmtCLP } from "@/lib/format";
 
 const MAX_PDF_MB = 15;
 
@@ -42,6 +43,9 @@ export function SupplierListingManager({
   const canPublish = !locked && ["draft", "withdrawn", "published"].includes(listing.status);
   const reauction = !locked && !!listing.auction && listing.status === "withdrawn";
   const base = `/api/proveedor/listings/${listing.id}`;
+  const [askClose, setAskClose] = useState(false);
+  const canCloseAuction = listing.status === "published" && listing.auction?.status === "open"
+    && listing.auction.bidCount > 0 && new Date(listing.auction.serverTime) < new Date(listing.auction.endsAt);
 
   const act = async (key: string, fn: () => Promise<unknown>, success?: string) => {
     setBusy(key);
@@ -201,9 +205,38 @@ export function SupplierListingManager({
               </Notice>
             )}
             {listing.status === "reserved" && (
-              <Notice>Una automotora aceptó el trato. La unidad no se puede editar mientras se completa la transferencia.</Notice>
+              <Notice>Subasta adjudicada. Coordina el pago y la transferencia con la automotora; la unidad no se puede editar mientras tanto.</Notice>
             )}
             {listing.status === "sold" && <Notice>Vendida. La unidad ya está en el stock de la automotora.</Notice>}
+            {canCloseAuction && listing.auction?.highestAmount != null && (
+              <div className="space-y-2 rounded-[var(--radius-md)] border border-[var(--primary)]/30 bg-[var(--accent)]/40 p-3">
+                <p className="text-sm font-semibold">¿Conforme con {fmtCLP(listing.auction.highestAmount)}?</p>
+                <p className="text-xs text-[var(--muted-foreground)]">
+                  Puedes cerrar ahora o esperar la fecha de cierre. La unidad siempre queda para la puja más alta y las automotoras ya no podrán pujar.
+                </p>
+                {askClose ? (
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      onClick={() => act("close", () => wholesaleRequest(`${base}/auction/close`, "POST"), "Subasta cerrada y adjudicada a la mayor puja.").then(() => setAskClose(false))}
+                      disabled={!!busy}
+                      className="flex items-center gap-2 rounded-[var(--radius-md)] bg-[var(--primary)] px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
+                    >
+                      {busy === "close" && <Loader2 className="h-4 w-4 animate-spin" />}
+                      Sí, cerrar y adjudicar
+                    </button>
+                    <button onClick={() => setAskClose(false)} disabled={!!busy}
+                      className="rounded-[var(--radius-md)] border border-[var(--border)] px-4 py-2 text-sm disabled:opacity-60">
+                      Seguir recibiendo pujas
+                    </button>
+                  </div>
+                ) : (
+                  <button onClick={() => setAskClose(true)}
+                    className="rounded-[var(--radius-md)] bg-[var(--primary)] px-4 py-2 text-sm font-medium text-white">
+                    Cerrar subasta y adjudicar
+                  </button>
+                )}
+              </div>
+            )}
             <div className="flex flex-wrap gap-2">
               {canPublish && (
                 <button

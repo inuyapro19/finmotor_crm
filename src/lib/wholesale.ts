@@ -60,6 +60,9 @@ export const SUPPLIER_ROLE_LABEL = Object.fromEntries(SUPPLIER_ROLES.map(([v, l]
 
 export const REPORT_TIER_LABEL: Record<ReportTier, string> = { standard: "Estándar", premium: "Premium" };
 
+export type AuctionBid = { bidder: string; isMine: boolean; amount: number; createdAt: string };
+export type AuctionCounts = { all: number; closing: number; noBids: number; withBids: number };
+
 export type WholesaleListing = {
   myParticipation?: { highestAmount: number; bidCount: number } | null;
   auction?: {
@@ -78,6 +81,8 @@ export type WholesaleListing = {
     extensions?: number;
     /** Número de convocatoria (1 = primera subasta de la unidad). */
     round?: number;
+    /** Sólo en la ficha: pujas recientes, sin identificar a las otras automotoras. */
+    bids?: AuctionBid[];
   } | null;
   id: string;
   code: string;
@@ -316,6 +321,7 @@ const ERRORS: Record<string, string> = {
   auction_closed: "La subasta ya cerró y no admite nuevas pujas.",
   auction_not_started: "La subasta todavía no comenzó.",
   auction_has_bids: "Una subasta con pujas no se puede retirar antes del cierre.",
+  auction_no_bids: "Todavía no hay pujas para adjudicar.",
   bid_too_low: "Otra puja cambió el mínimo o el monto es insuficiente. Revisa el mínimo actualizado.",
   bid_confirmation_required: "La puja está muy por sobre el mínimo. Confírmala si el monto es correcto.",
   bid_request_conflict: "Este intento ya se usó con otro monto. Recarga y envía una nueva puja.",
@@ -347,11 +353,20 @@ export function wholesaleError(detail: unknown, fallback = "No pudimos completar
 
 /** Orden y filtros del marketplace mayorista (/mayorista). Viven aquí para que los use el servidor. */
 export const MARKET_SORTS: [string, string][] = [
+  ["ending", "Cierran primero"],
   ["recent", "Más recientes"],
-  ["price_asc", "Precio: menor a mayor"],
-  ["price_desc", "Precio: mayor a menor"],
+  ["price_asc", "Puja: menor a mayor"],
+  ["price_desc", "Puja: mayor a menor"],
   ["year_desc", "Año: más nuevo"],
   ["mileage_asc", "Km: menor a mayor"],
+];
+
+/** Pestañas del catálogo de subastas: valor de `?auction=` y contador que le corresponde. */
+export const AUCTION_TABS: { value: "" | "closing" | "with_bids" | "no_bids"; label: string; count: keyof AuctionCounts }[] = [
+  { value: "", label: "Todas", count: "all" },
+  { value: "closing", label: "Por cerrar", count: "closing" },
+  { value: "with_bids", label: "Con pujas", count: "withBids" },
+  { value: "no_bids", label: "Sin pujas", count: "noBids" },
 ];
 
 // Parámetros que controla el drawer de filtros (el resto — q, sort, view — se conserva al aplicar).
