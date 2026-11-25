@@ -228,7 +228,7 @@ export default async function LeadDetailPage({
                     <ServiceRow
                       icon={<Stethoscope className="h-4 w-4" />}
                       name="Informe de precompra"
-                      price="$49.990"
+                      price="$59.990"
                       detail="Revisión técnica en terreno, con agenda de inspección."
                     />
                     <ServiceRow

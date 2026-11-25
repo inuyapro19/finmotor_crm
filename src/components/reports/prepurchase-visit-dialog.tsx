@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarPlus, MapPin } from "lucide-react";
+import { CalendarPlus, CreditCard } from "lucide-react";
 import { toast } from "sonner";
 
 import { FormDialog, FormField, fieldInputClass } from "@/components/ui/form-dialog";
@@ -36,6 +36,7 @@ export function PrepurchaseVisitDialog({
   const [saving, setSaving] = useState(false);
   const [plate, setPlate] = useState(initialPlate);
   const [scheduledFor, setScheduledFor] = useState("");
+  const [address, setAddress] = useState("");
   const [notes, setNotes] = useState("");
 
   const show = () => {
@@ -55,6 +56,10 @@ export function PrepurchaseVisitDialog({
       toast.error("Selecciona una fecha y hora futuras");
       return;
     }
+    if (address.trim().length < 5) {
+      toast.error("Ingresa la dirección donde se hará la inspección");
+      return;
+    }
 
     setSaving(true);
     try {
@@ -64,6 +69,7 @@ export function PrepurchaseVisitDialog({
         body: JSON.stringify({
           plate: normalizedPlate,
           scheduledFor: date.toISOString(),
+          address: address.trim(),
           notes: notes.trim() || null,
           leadId: leadId ?? null,
         }),
@@ -73,12 +79,15 @@ export function PrepurchaseVisitDialog({
         toast.error(data?.error || "No pudimos agendar la visita");
         return;
       }
-      const branch = data?.visit?.location?.name;
-      toast.success(branch ? `Visita agendada en ${branch}` : "Visita de precompra agendada");
+      const redirectUrl = data?.payment?.redirectUrl;
+      if (typeof redirectUrl === "string" && redirectUrl.startsWith("https://")) {
+        // Se paga al agendar: la orden queda pendiente hasta que MercadoPago confirme el pago.
+        toast.success("Visita reservada. Te llevamos a MercadoPago para pagar.");
+        window.location.assign(redirectUrl);
+        return;
+      }
+      toast.error("La visita quedó reservada, pero no pudimos abrir el pago. Inténtalo desde la agenda.");
       setOpen(false);
-      setPlate(initialPlate);
-      setScheduledFor("");
-      setNotes("");
       startTransition(() => router.refresh());
     } catch (error) {
       const message = crmErrorMessage(error, "No pudimos conectar con el servidor para agendar la visita");
@@ -107,24 +116,24 @@ export function PrepurchaseVisitDialog({
       <FormDialog
         open={open}
         title="Agendar informe de precompra"
-        description="La unidad debe estar en una sucursal activa de la automotora."
-        submitLabel="Agendar visita"
+        description="Lo realiza Todo Garage, nuestro socio de inspección. Se paga al agendar."
+        submitLabel="Agendar y pagar"
         saving={saving}
         onClose={() => setOpen(false)}
         onSubmit={() => void submit()}
       >
         <div className="flex items-center gap-3 rounded-[var(--radius-md)] bg-[var(--muted)] p-3">
-          <MapPin className="h-5 w-5 shrink-0 text-[var(--primary)]" />
+          <CreditCard className="h-5 w-5 shrink-0 text-[var(--primary)]" />
           <div>
-            <p className="text-xs font-medium">Servicio postpago</p>
-            <p className="text-sm font-semibold">{fmtCLP(49_990)} por inspección</p>
+            <p className="text-xs font-medium">Pago con MercadoPago al agendar</p>
+            <p className="text-sm font-semibold">{fmtCLP(59_990)} por inspección</p>
           </div>
         </div>
 
         <FormField
           label="Patente"
           required
-          hint="Se validará que pertenezca al inventario y tenga una sucursal activa."
+          hint="Debe ser una unidad del inventario de la automotora."
         >
           <input
             value={plate}
@@ -143,6 +152,15 @@ export function PrepurchaseVisitDialog({
             className={fieldInputClass}
           />
         </FormField>
+        <FormField label="Dirección de la inspección" required hint="Calle, número y comuna donde estará el vehículo.">
+          <input
+            value={address}
+            onChange={(event) => setAddress(event.target.value)}
+            className={fieldInputClass}
+            placeholder="Ej.: Av. Apoquindo 4000, Las Condes"
+            maxLength={300}
+          />
+        </FormField>
         <FormField label="Indicaciones" hint="Opcional. Se entregan al equipo que realizará la inspección.">
           <textarea
             value={notes}
@@ -153,7 +171,7 @@ export function PrepurchaseVisitDialog({
           />
         </FormField>
         <p className="text-[11px] leading-relaxed text-[var(--muted-foreground)]">
-          La sucursal y su dirección se toman automáticamente del ingreso vigente del vehículo.
+          La visita queda reservada y se confirma cuando se aprueba el pago. Si no pagas, no se envía a inspección.
         </p>
       </FormDialog>
     </>

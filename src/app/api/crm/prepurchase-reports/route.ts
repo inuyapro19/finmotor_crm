@@ -43,6 +43,7 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null) as {
     plate?: unknown;
     scheduledFor?: unknown;
+    address?: unknown;
     notes?: unknown;
     leadId?: unknown;
   } | null;
@@ -53,6 +54,10 @@ export async function POST(request: Request) {
   if (typeof body?.scheduledFor !== "string" || !body.scheduledFor) {
     return NextResponse.json({ error: "Selecciona fecha y hora" }, { status: 400 });
   }
+  const address = typeof body?.address === "string" ? body.address.trim() : "";
+  if (address.length < 5) {
+    return NextResponse.json({ error: "Ingresa la dirección de la inspección" }, { status: 400 });
+  }
 
   const upstream = await apiFetch("/backoffice/prepurchase-reports", {
     method: "POST",
@@ -61,6 +66,7 @@ export async function POST(request: Request) {
       organizationId: session.dealership.id,
       plate,
       scheduledFor: body.scheduledFor,
+      address,
       notes: typeof body.notes === "string" ? body.notes.trim() || null : null,
       leadId: typeof body.leadId === "string" ? body.leadId : null,
     }),
@@ -69,9 +75,12 @@ export async function POST(request: Request) {
   if (!upstream.ok || data?.ok === false) {
     const messages: Record<string, string> = {
       vehicle_not_found: "La patente no pertenece al inventario activo de esta automotora",
-      vehicle_active_location_required: "El vehículo debe estar asignado a una sucursal activa",
+      payment_provider_unavailable: "El pago en línea no está disponible en este momento",
+      order_not_payable: "No pudimos iniciar el pago de esta orden",
+      schedule_required: "Selecciona fecha y hora",
       invalid_schedule: "La fecha y hora deben ser futuras",
       visit_slot_taken: "Ese vehículo ya tiene una visita en el horario seleccionado",
+      validation_error: "Revisa la dirección (mínimo 5 caracteres)",
       insufficient_org_role: "No tienes permiso para agendar visitas",
       organization_out_of_scope: "No tienes acceso a esa automotora",
       lead_not_found: "La solicitud no pertenece a esta automotora",

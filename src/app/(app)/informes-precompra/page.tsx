@@ -10,7 +10,7 @@ import {
 
 import { ReportsStatusPoller } from "@/components/reports/reports-status-poller";
 import { PrepurchaseVisitDialog } from "@/components/reports/prepurchase-visit-dialog";
-import { PrepurchaseResultAction } from "@/components/reports/prepurchase-result-action";
+import { PrepurchasePayButton } from "@/components/reports/prepurchase-pay-button";
 import { EmptyState, Notice, PageHeader, Panel, Pill, StatCard } from "@/components/ui/primitives";
 import { canWrite, requireCrmSession } from "@/lib/auth/session";
 import { getPrepurchaseReports, type PrepurchaseReport } from "@/lib/data/crm";
@@ -34,6 +34,7 @@ const VISIT_STATUS = {
 } as const;
 
 type Filters = {
+  payment?: string;
   status?: string;
   visitStatus?: string;
   from?: string;
@@ -66,7 +67,7 @@ function orderVariant(status: string) {
 }
 
 function orderLabel(report: PrepurchaseReport) {
-  if (report.source === "crm" && report.status === "paid") return "Confirmado · postpago";
+  if (report.status === "paid") return "Pagado · en inspección";
   return ORDER_STATUS[report.status as keyof typeof ORDER_STATUS] ?? report.status;
 }
 
@@ -118,6 +119,17 @@ export default async function PrepurchaseReportsPage({
         subtitle="Agenda y control de las inspecciones técnicas solicitadas para tus vehículos."
         action={writable ? <PrepurchaseVisitDialog /> : undefined}
       />
+
+      {filters.payment === "success" && (
+        <div className="mb-4">
+          <Notice>Pago recibido. Cuando MercadoPago lo confirme, la visita queda pagada y se envía a Todo Garage para la inspección.</Notice>
+        </div>
+      )}
+      {filters.payment === "cancel" && (
+        <div className="mb-4">
+          <Notice tone="warn">El pago no se completó. La visita queda pendiente: puedes pagarla con el botón «Pagar» de la agenda.</Notice>
+        </div>
+      )}
 
       {result.error ? (
         <div className="mb-4">
@@ -252,8 +264,10 @@ export default async function PrepurchaseReportsPage({
                       <td className="whitespace-nowrap px-4 py-3">
                         {report.resultAvailable ? (
                           <a href={`/api/crm/reports/${encodeURIComponent(report.id)}/download`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--border)] px-2.5 py-2 font-medium text-[var(--primary)]"><Download className="h-3.5 w-3.5" />Descargar</a>
-                        ) : writable && report.status === "paid" ? (
-                          <PrepurchaseResultAction reportId={report.id} plate={report.plate} />
+                        ) : writable && ["pending_payment", "checkout_initializing", "processing_payment"].includes(report.status) ? (
+                          <PrepurchasePayButton reportId={report.id} />
+                        ) : report.status === "paid" ? (
+                          <span className="text-xs text-[var(--muted-foreground)]">Lo emite Todo Garage</span>
                         ) : "—"}
                       </td>
                     </tr>
@@ -291,8 +305,10 @@ export default async function PrepurchaseReportsPage({
                   </Pill>
                   {report.resultAvailable ? (
                     <a href={`/api/crm/reports/${encodeURIComponent(report.id)}/download`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--border)] px-2.5 py-2 text-xs font-medium text-[var(--primary)]"><Download className="h-3.5 w-3.5" />Descargar resultado</a>
-                  ) : writable && report.status === "paid" ? (
-                    <PrepurchaseResultAction reportId={report.id} plate={report.plate} />
+                  ) : writable && ["pending_payment", "checkout_initializing", "processing_payment"].includes(report.status) ? (
+                    <PrepurchasePayButton reportId={report.id} />
+                  ) : report.status === "paid" ? (
+                    <span className="text-xs text-[var(--muted-foreground)]">Informe en proceso · lo emite Todo Garage</span>
                   ) : null}
                 </li>
               ))}
