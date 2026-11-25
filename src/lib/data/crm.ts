@@ -1637,3 +1637,42 @@ export const getNotifications = cache(async function getNotifications(): Promise
   );
   return (data?.notifications ?? []).map(fromBackendNotification);
 });
+
+/** Interés por auto del stock propio: clics en la ficha, WhatsApp, favoritos, leads,
+ *  test drives y ofertas. Clics y WhatsApp se cuentan desde el 2026-11-23. */
+export type ListingInterestVehicle = {
+  id: string;
+  label: string;
+  price: number | null;
+  status: string;
+  patent: string | null;
+  publicationCode: string | null;
+  views: number;
+  whatsapp: number;
+  favorites: number;
+  leads: number;
+  testDrives: number;
+  offers: number;
+};
+
+export type ListingInterest = {
+  days: number;
+  trackingSince: string | null;
+  totals: {
+    listings: number;
+    published: number;
+    views: number;
+    whatsapp: number;
+    favorites: number;
+    leads: number;
+    testDrives: number;
+    offers: number;
+  };
+  vehicles: ListingInterestVehicle[];
+};
+
+export async function getListingInterest(orgId: string, days: number): Promise<ListingInterest | null> {
+  return backendJsonOrNull<ListingInterest>(
+    `/backoffice/listings/organization/${orgId}/interest?days=${days}`,
+  );
+}
