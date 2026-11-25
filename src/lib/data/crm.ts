@@ -366,6 +366,8 @@ export type Organization = {
   hasLogo: boolean;
   logoUpdatedAt: string | null;
   channels: OrganizationChannel[];
+  /** Vitrina pública finmotor.cl/automotoras/{slug} (la administra Finmotor). */
+  storefront?: { slug: string; url: string; visible: boolean } | null;
 };
 
 export type InventoryHistoryItem = {

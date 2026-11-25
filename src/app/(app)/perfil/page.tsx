@@ -7,6 +7,7 @@ import { getOrganization, getOrganizationIntegrations } from "@/lib/data/crm";
 import { Notice, PageHeader, Panel } from "@/components/ui/primitives";
 import { OrganizationForm } from "@/components/organization/organization-form";
 import { OrganizationLogoUpload } from "@/components/organization/organization-logo-upload";
+import { StorefrontShare } from "@/components/organization/storefront-share";
 
 /**
  * Perfil de la automotora: logo y datos de la empresa. Las integraciones (API keys, pruebas
@@ -43,6 +44,12 @@ export default async function ProfilePage({ searchParams }: {
   return (
     <>
       <PageHeader title="Perfil de la automotora" subtitle="Logo y datos de la empresa." />
+
+      {organization.storefront && (
+        <div className="mb-4">
+          <StorefrontShare organizationId={organization.id} storefront={organization.storefront} />
+        </div>
+      )}
 
       <div className="grid items-start gap-4 xl:grid-cols-2">
         <div className="space-y-4">

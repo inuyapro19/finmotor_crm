@@ -19,10 +19,12 @@ import { MonthlySalesChart } from "@/components/dashboard/monthly-sales-chart";
 import { SalesDateFilter } from "@/components/dashboard/sales-date-filter";
 import { SellerCoachingPanel } from "@/components/dashboard/seller-coaching";
 import { Notice, PageHeader, Panel } from "@/components/ui/primitives";
+import { StorefrontShare } from "@/components/organization/storefront-share";
 import { requireCrmSession, type CrmSession } from "@/lib/auth/session";
 import {
   getCreditLeadTotal,
   getDealershipTransfers,
+  getOrganization,
   getInventoryHistory,
   getPerformance,
   getPrepurchaseReports,
@@ -64,6 +66,8 @@ export default async function DashboardPage({
   const { from, to } = defaultRange(rawParams);
   const session = await requireCrmSession();
   const periodHint = `Del ${fmtDate(from)} al ${fmtDate(to)}`;
+  // Link de la vitrina pública: lo ve todo el equipo para compartirlo (si falla, no se muestra).
+  const organization = await getOrganization(session.dealership.id).catch(() => null);
 
   return (
     <>
@@ -75,6 +79,12 @@ export default async function DashboardPage({
             : `Principales KPIs de ${session.dealership.name} · ${periodHint}`
         }
       />
+
+      {organization?.storefront && (
+        <div className="mb-4">
+          <StorefrontShare organizationId={organization.id} storefront={organization.storefront} compact />
+        </div>
+      )}
 
       <SalesDateFilter from={from} to={to} />
 
