@@ -64,11 +64,11 @@ function navGroups(role: CrmRole): NavGroup[] {
       label: "ERP",
       items: [
         { href: "/vehiculos", label: "Stock de vehículos", shortLabel: "Stock", icon: Car },
-        { href: "/historial-stock", label: "Historial de stock", icon: History },
         // Interés por auto (clics, WhatsApp, leads): solo quien gestiona; el agente recibe 403.
         ...(canManageTeam(role)
           ? [{ href: "/publicacion-vehiculos", label: "Publicación vehículos", icon: Eye }]
           : []),
+        { href: "/historial-stock", label: "Historial de stock", icon: History },
         { href: "/mayorista", label: "Marketplace proveedores", icon: Warehouse },
       ],
     },
