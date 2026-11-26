@@ -789,6 +789,11 @@ export type PrepurchaseReport = {
   updatedAt: string | null;
   resultAvailable: boolean;
   resultFilename: string | null;
+  /** Seguimiento del informe en Todo Garage (llega por webhook). */
+  partnerStatus?: string | null;
+  partnerProgress?: { answered?: number | null; total?: number | null; photos?: number | null } | null;
+  assignedInspector?: { id: string | null; name: string } | null;
+  timeline?: { event: string; label: string; at: string; folio?: string }[];
 };
 
 export type PrepurchaseReportSummary = {

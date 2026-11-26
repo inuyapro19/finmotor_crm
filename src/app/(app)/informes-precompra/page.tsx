@@ -11,6 +11,7 @@ import {
 import { ReportsStatusPoller } from "@/components/reports/reports-status-poller";
 import { PrepurchaseVisitDialog } from "@/components/reports/prepurchase-visit-dialog";
 import { PrepurchasePayButton } from "@/components/reports/prepurchase-pay-button";
+import { PrepurchaseTracking } from "@/components/reports/prepurchase-tracking";
 import { EmptyState, Notice, PageHeader, Panel, Pill, StatCard } from "@/components/ui/primitives";
 import { canWrite, requireCrmSession } from "@/lib/auth/session";
 import { getPrepurchaseReports, type PrepurchaseReport } from "@/lib/data/crm";
@@ -107,8 +108,9 @@ export default async function PrepurchaseReportsPage({
   });
   const summary = result.summary;
   const writable = canWrite(session.role);
+  // En vivo mientras haya pagos por confirmar o informes en curso en Todo Garage.
   const isUpdating = result.reports.some((report) =>
-    ["checkout_initializing", "processing_payment"].includes(report.status),
+    ["checkout_initializing", "processing_payment", "paid"].includes(report.status),
   );
 
   return (
@@ -230,7 +232,7 @@ export default async function PrepurchaseReportsPage({
                     <th className="px-3 py-3">Solicitante</th>
                     <th className="px-3 py-3">Lugar</th>
                     <th className="px-3 py-3">Visita</th>
-                    <th className="px-3 py-3">Servicio</th>
+                    <th className="px-3 py-3">Estado del informe</th>
                     <th className="px-3 py-3 text-right">Valor</th>
                     <th className="px-4 py-3">Solicitado</th>
                     <th className="px-4 py-3">Resultado</th>
@@ -258,6 +260,13 @@ export default async function PrepurchaseReportsPage({
                         <Pill variant={orderVariant(report.status)}>
                           {orderLabel(report)}
                         </Pill>
+                        <PrepurchaseTracking
+                          status={report.status}
+                          partnerStatus={report.partnerStatus}
+                          progress={report.partnerProgress}
+                          assignedName={report.assignedInspector?.name}
+                          timeline={report.timeline}
+                        />
                       </td>
                       <td className="px-3 py-3 text-right font-semibold tabular-nums">{fmtCLP(report.priceClp)}</td>
                       <td className="whitespace-nowrap px-4 py-3 text-[var(--muted-foreground)]">{fmtDateTime(report.createdAt)}</td>
@@ -288,6 +297,13 @@ export default async function PrepurchaseReportsPage({
                       {orderLabel(report)}
                     </Pill>
                   </div>
+                  <PrepurchaseTracking
+                    status={report.status}
+                    partnerStatus={report.partnerStatus}
+                    progress={report.partnerProgress}
+                    assignedName={report.assignedInspector?.name}
+                    timeline={report.timeline}
+                  />
                   <div className="flex items-center gap-2 rounded-[var(--radius-md)] bg-[var(--muted)]/50 p-3">
                     <CalendarCheck2 className="h-4 w-4 shrink-0 text-[var(--primary)]" />
                     <div>
