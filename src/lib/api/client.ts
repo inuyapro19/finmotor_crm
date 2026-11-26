@@ -17,6 +17,7 @@
  */
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { clientContextHeaders } from "@/lib/api/client-context";
 import { requiredServerEnv } from "@/lib/env";
 
 export const BACKEND_API_URL = requiredServerEnv(
@@ -71,6 +72,7 @@ export async function apiFetch(path: string, init: ApiInit = {}): Promise<Respon
     "X-Finmotor-Service-Key": SERVICE_KEY,
     ...(init.headers || {}),
   };
+  Object.assign(headers, await clientContextHeaders("crm", init.method), init.headers || {});
   if (init.body && typeof init.body === "string" && !headers["Content-Type"]) {
     headers["Content-Type"] = "application/json";
   }
