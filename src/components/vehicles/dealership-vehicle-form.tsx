@@ -42,6 +42,10 @@ const VEHICLE_TYPES = [
 ];
 const FUELS = ["Bencina", "Diesel", "Electrico", "Hibrido", "GLP"];
 const TRANSMISSIONS = ["Manual", "Automatico"];
+const INSURANCE_ORIGINS = [
+  ["theft_recovery", "Recupero de robo", "La aseguradora recuperó el vehículo después de un robo."],
+  ["assimilated_loss", "Pérdida asimilada", "La aseguradora lo indemnizó como pérdida total y luego lo vendió."],
+] as const;
 const LIEN_STATUSES = [
   ["unknown", "Por verificar"],
   ["clear", "Sin prenda ni gravamen"],
@@ -58,6 +62,12 @@ const ALL_FORM_TABS = [
   { id: "legal" as const, label: "Legal y notas", shortLabel: "Legal", Icon: ShieldCheck },
 ];
 const FORM_TABS = ALL_FORM_TABS.filter((tab) => RECEPTION_TAB_VISIBLE || tab.id !== "reception");
+
+function insuranceError(form: { fromInsurer: boolean | null; insuranceOrigin: string }): string | null {
+  if (form.fromInsurer === null) return "Indica si es un auto de aseguradora";
+  if (form.fromInsurer && !form.insuranceOrigin) return "Elige si es recupero de robo o pérdida asimilada";
+  return null;
+}
 
 type CheckStatus = "not_checked" | "ok" | "observe";
 type IntakeChecklist = {
@@ -150,6 +160,9 @@ type FormState = {
   description: string;
   financingAvailable: boolean;
   salePriority: boolean;
+  /** ¿Es auto de aseguradora? null = aún sin responder (solo en un ingreso nuevo). */
+  fromInsurer: boolean | null;
+  insuranceOrigin: string;
   kind: string;
   ownerName: string;
   ownerRut: string;
@@ -219,6 +232,8 @@ function initialState(
     description: vehicle?.description ?? "",
     financingAvailable: vehicle?.financingAvailable ?? false,
     salePriority: vehicle?.salePriority ?? false,
+    fromInsurer: vehicle ? Boolean(vehicle.insuranceOrigin) : null,
+    insuranceOrigin: vehicle?.insuranceOrigin ?? "",
     kind: acquisition?.kind ?? "purchase",
     ownerName: acquisition?.ownerName ?? "",
     ownerRut: acquisition?.ownerRut ?? "",
@@ -401,6 +416,11 @@ export function DealershipVehicleForm({
       toast.error("Completa patente, marca, modelo, año y precio de venta");
       return;
     }
+    if (insuranceError(form)) {
+      setActiveTab("vehicle");
+      toast.error(insuranceError(form)!);
+      return;
+    }
     if (!form.ownerName.trim()) {
       setActiveTab("intake");
       toast.error("Identifica a la persona que entrega el vehículo");
@@ -468,6 +488,8 @@ export function DealershipVehicleForm({
         status: form.status,
         financingAvailable: form.financingAvailable,
         salePriority: form.salePriority,
+        // "" borra el origen en el backend (respuesta "No").
+        insuranceOrigin: form.fromInsurer ? form.insuranceOrigin : "",
       },
       acquisition: {
         kind: form.kind,
@@ -600,6 +622,10 @@ export function DealershipVehicleForm({
   const advance = () => {
     if (activeTab === "vehicle" && (!form.patent || !form.brand.trim() || !form.model.trim() || !form.year)) {
       toast.error("Completa patente, marca, modelo y año para continuar");
+      return;
+    }
+    if (activeTab === "vehicle" && insuranceError(form)) {
+      toast.error(insuranceError(form)!);
       return;
     }
     if (activeTab === "intake") {
@@ -757,6 +783,49 @@ export function DealershipVehicleForm({
                 <FormField label="Puertas"><input type="number" inputMode="numeric" min={1} max={8} value={form.doors} onChange={(e) => update("doors", e.target.value)} className={fieldInputClass} /></FormField>
                 <div className="col-span-2 sm:col-span-1"><FormField label="Kilometraje"><input type="number" inputMode="numeric" min={0} value={form.mileage} onChange={(e) => update("mileage", e.target.value)} className={fieldInputClass} /></FormField></div>
               </div>
+            </div>
+          </Panel>}
+
+          {activeTab === "vehicle" && <Panel title="Origen del vehículo">
+            <div className="space-y-3 p-4">
+              <fieldset>
+                <legend className="text-xs font-medium">¿Es un auto de aseguradora? <span className="text-red-600">*</span></legend>
+                <div className="mt-2 grid max-w-xs grid-cols-2 gap-2" role="radiogroup">
+                  {([[true, "Sí"], [false, "No"]] as const).map(([value, label]) => (
+                    <button
+                      key={label}
+                      type="button"
+                      role="radio"
+                      aria-checked={form.fromInsurer === value}
+                      onClick={() => setForm((current) => ({ ...current, fromInsurer: value, insuranceOrigin: value ? current.insuranceOrigin : "" }))}
+                      className={`rounded-[var(--radius-md)] border px-3 py-2.5 text-sm font-medium transition-colors ${form.fromInsurer === value ? "border-[var(--primary)] bg-[var(--accent)] text-[var(--primary)]" : "border-[var(--border)] bg-white hover:bg-[var(--muted)]"}`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+              {form.fromInsurer && (
+                <fieldset>
+                  <legend className="text-xs font-medium">Tipo de auto de aseguradora <span className="text-red-600">*</span></legend>
+                  <div className="mt-2 grid gap-2 sm:grid-cols-2" role="radiogroup">
+                    {INSURANCE_ORIGINS.map(([value, label, hint]) => (
+                      <button
+                        key={value}
+                        type="button"
+                        role="radio"
+                        aria-checked={form.insuranceOrigin === value}
+                        onClick={() => update("insuranceOrigin", value)}
+                        className={`rounded-lg border p-3 text-left transition-colors ${form.insuranceOrigin === value ? "border-[var(--primary)] bg-[var(--accent)]" : "border-[var(--border)] bg-white hover:bg-[var(--muted)]"}`}
+                      >
+                        <span className="block text-sm font-semibold">{label}</span>
+                        <span className="text-[11px] text-[var(--muted-foreground)]">{hint}</span>
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mt-2 text-[11px] text-[var(--muted-foreground)]">En el marketplace la unidad mostrará la etiqueta «Auto de aseguradora».</p>
+                </fieldset>
+              )}
             </div>
           </Panel>}
 
@@ -944,9 +1013,11 @@ export function DealershipVehicleForm({
         <div className="flex min-w-0 gap-2">
           {activeIndex > 0 && <button type="button" onClick={() => setActiveTab(FORM_TABS[activeIndex - 1].id)} className="rounded-[var(--radius-md)] border border-[var(--border)] px-4 py-2.5 text-sm">Atrás</button>}
           {activeIndex < FORM_TABS.length - 1 ? (
-            <button type="button" onClick={advance} className="rounded-[var(--radius-md)] bg-[var(--primary)] px-5 py-2.5 text-sm font-medium text-white">Continuar</button>
+            // `key` distinto: sin él React reutiliza el mismo <button> y lo cambia a
+            // type="submit" en medio del clic, enviando el formulario al llegar al último paso.
+            <button key="advance" type="button" onClick={advance} className="rounded-[var(--radius-md)] bg-[var(--primary)] px-5 py-2.5 text-sm font-medium text-white">Continuar</button>
           ) : (
-            <button type="submit" disabled={saving} className="flex items-center gap-2 rounded-[var(--radius-md)] bg-[var(--primary)] px-5 py-2.5 text-sm font-medium text-white disabled:opacity-60">
+            <button key="submit" type="submit" disabled={saving} className="flex items-center gap-2 rounded-[var(--radius-md)] bg-[var(--primary)] px-5 py-2.5 text-sm font-medium text-white disabled:opacity-60">
               {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : editing ? <Building2 className="h-4 w-4" /> : <Car className="h-4 w-4" />}
               {saving ? "Guardando..." : editing ? "Guardar cambios" : <>Ingresar<span className="hidden sm:inline"> al inventario</span></>}
             </button>

@@ -129,6 +129,8 @@ export type VehicleDetail = {
   /** La automotora la marcó como prioritaria para vender (señal de negocio para MIA, no de
    * calce con el comprador — ver vehicle-score.ts en frontend-web). */
   salePriority: boolean;
+  /** Auto de aseguradora: "theft_recovery" | "assimilated_loss"; null si no lo es. */
+  insuranceOrigin: string | null;
   photos: { id: string; url: string; position: number }[];
 };
 
@@ -1309,6 +1311,7 @@ type BackendVehicleDetail = {
   description: string | null;
   financing_available: boolean | null;
   sale_priority: boolean | null;
+  insurance_origin: string | null;
 };
 
 export async function getVehicleDetail(vehicleId: string): Promise<{
@@ -1348,6 +1351,7 @@ export async function getVehicleDetail(vehicleId: string): Promise<{
       description: v.description,
       financingAvailable: Boolean(v.financing_available),
       salePriority: Boolean(v.sale_priority),
+      insuranceOrigin: v.insurance_origin ?? null,
       photos: (data?.photos ?? []).map((photo) => ({
         id: String(photo.id),
         url: String(photo.url),
