@@ -3,7 +3,7 @@
 /**
  * "Iniciar transferencia": dispara el trámite real (Nexocar) para la venta cerrada del lead.
  *
- * Antes de despacharla se paga el servicio ($49.990) por MercadoPago: si falta, el backend
+ * Antes de despacharla se paga el servicio ($44.990 + IVA = $53.538) por MercadoPago: si falta, el backend
  * responde `payment_required` con el checkout y acá se redirige. A la vuelta
  * (`?pagoTransferencia=…&payment_id=…`) se reintenta solo con esos datos, el backend confirma
  * el pago con MercadoPago y despacha.

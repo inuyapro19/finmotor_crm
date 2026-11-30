@@ -234,7 +234,7 @@ export default async function LeadDetailPage({
                     <ServiceRow
                       icon={<Repeat className="h-4 w-4" />}
                       name="Transferencia"
-                      price="$49.990 + impuesto"
+                      price="$44.990 + IVA + impuesto"
                       detail="Trámite completo, desde el contrato hasta la inscripción."
                     />
                     <ServiceRow
