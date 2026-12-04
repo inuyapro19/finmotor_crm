@@ -22,7 +22,7 @@ export const metadata: Metadata = {
   ...(process.env.FINMOTOR_DEMO_MODE === "true" ? { robots: { index: false, follow: false } } : {}),
   title: "Finmotor CRM",
   description: "CRM de automotoras: solicitudes, agenda y stock por patente.",
-  icons: { icon: "/favicon-finmotor.ico", apple: "/assets/img/faviconv1.png" },
+  icons: { icon: "/favicon-finmotor.ico", apple: "/assets/img/finmotor-icon.png" },
 };
 
 export const viewport: Viewport = {
