@@ -98,6 +98,12 @@ export default async function ReportTokensPage({
                 <Notice>
                   Tu automotora está en el plan mensual. Los tokens de tu saldo se usan primero y, cuando se acaban,
                   los informes se facturan al cierre del ciclo (por defecto $5.990 por informe Premium).
+                  {wallet.monthlyReportLimit != null && (
+                    <>
+                      {" "}Tu tope es de <strong>{fmtNumber(wallet.monthlyReportLimit)} informes al mes</strong>
+                      {" "}(llevas {fmtNumber(wallet.monthlyReportsUsed ?? 0)}); solo se cobra lo que uses.
+                    </>
+                  )}
                 </Notice>
               ) : (
                 <Notice>

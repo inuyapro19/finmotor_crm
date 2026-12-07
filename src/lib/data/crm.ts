@@ -681,6 +681,9 @@ export type ReportTokenWallet = {
   enabled: boolean;
   billingMode: "prepaid" | "postpaid";
   balance: number;
+  /** Plan facturado: tope de informes por mes y cuántos van (los pagados con tokens no cuentan). */
+  monthlyReportLimit?: number;
+  monthlyReportsUsed?: number;
   plan: { id: string; name: string; description: string | null } | null;
   packs: ReportTokenPack[];
   purchases: ReportTokenPurchase[];

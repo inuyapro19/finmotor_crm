@@ -8,6 +8,7 @@ const ERROR_MAP: Record<string, string> = {
   insufficient_org_role: "Tu cuenta es de sólo lectura",
   trade_in_not_found: "Primero registra el vehículo en parte de pago",
   report_pricing_not_configured: "Tu automotora no tiene tarifas de informes configuradas — habla con Finmotor",
+  monthly_report_limit_reached: "Llegaste al tope mensual de informes de tu plan facturado. Pídele a Finmotor que lo suba o espera al próximo mes.",
   insufficient_report_tokens: "No te quedan tokens para informes. Recarga en Informes → Comprar tokens.",
 };
 

@@ -93,6 +93,7 @@ function reportError(detail: unknown): string {
     plates_required: "Ingresa al menos una patente",
     too_many_plates: "Puedes solicitar hasta 200 patentes por lote",
     insufficient_tokens: "La automotora no tiene tokens suficientes para este lote",
+    monthly_report_limit_reached: "Llegaste al tope mensual de informes de tu plan facturado. Pídele a Finmotor que lo suba o espera al próximo mes.",
     insufficient_report_tokens: "No tienes tokens suficientes para este lote. Recarga tokens en Informes → Comprar tokens.",
     report_pricing_not_configured: "Finmotor todavía no configura la tarifa de informes de esta automotora",
     plates_must_contain_1_to_200_unique_values: "Ingresa entre 1 y 200 patentes válidas",
