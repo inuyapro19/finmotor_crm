@@ -46,6 +46,7 @@ export async function POST(request: Request) {
     address?: unknown;
     notes?: unknown;
     leadId?: unknown;
+    paymentMethod?: unknown;
   } | null;
   const plate = typeof body?.plate === "string"
     ? body.plate.toUpperCase().replace(/[^A-Z0-9]/g, "")
@@ -69,6 +70,7 @@ export async function POST(request: Request) {
       address,
       notes: typeof body.notes === "string" ? body.notes.trim() || null : null,
       leadId: typeof body.leadId === "string" ? body.leadId : null,
+      paymentMethod: body.paymentMethod === "bank_transfer" ? "bank_transfer" : "mercadopago",
     }),
   });
   const data = await upstream.json().catch(() => ({}));
@@ -76,6 +78,7 @@ export async function POST(request: Request) {
     const messages: Record<string, string> = {
       vehicle_not_found: "La patente no pertenece al inventario activo de esta automotora",
       payment_provider_unavailable: "El pago en línea no está disponible en este momento",
+      payment_method_disabled: "Ese método de pago no está disponible ahora",
       order_not_payable: "No pudimos iniciar el pago de esta orden",
       schedule_required: "Selecciona fecha y hora",
       invalid_schedule: "La fecha y hora deben ser futuras",

@@ -656,6 +656,29 @@ export type BankInstructions =
       notifyEmail: string | null;
     };
 
+export type CrmPaymentMethods = {
+  methods: Array<"mercadopago" | "bank_transfer">;
+  bank: BankInstructions;
+};
+
+/**
+ * Métodos activos del canal CRM (módulo de métodos de pago del backoffice). Si el backend aún no
+ * tiene el módulo, se asume el comportamiento anterior: MercadoPago + transferencia si hay cuenta.
+ */
+export async function getCrmPaymentMethods(organizationId: string): Promise<CrmPaymentMethods> {
+  try {
+    const data = await backendJson<{ ok: boolean; methods?: CrmPaymentMethods["methods"]; bank?: BankInstructions }>(
+      `/backoffice/finance/organizations/${encodeURIComponent(organizationId)}/payment-methods`,
+    );
+    const methods = Array.isArray(data.methods) ? data.methods : ["mercadopago" as const];
+    const bank = methods.includes("bank_transfer") ? data.bank ?? { available: false as const } : { available: false as const };
+    return { methods, bank };
+  } catch {
+    const bank = await getBankInstructions(organizationId);
+    return { methods: ["mercadopago", ...(bank.available ? (["bank_transfer"] as const) : [])], bank };
+  }
+}
+
 export async function getBankInstructions(organizationId: string): Promise<BankInstructions> {
   try {
     const data = await backendJson<{ ok: boolean; bank?: BankInstructions }>(

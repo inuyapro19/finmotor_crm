@@ -16,22 +16,43 @@ function todayInChile(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago" }).format(new Date());
 }
 
-/** Pago de un pack por transferencia o depósito: datos de la cuenta + comprobante. */
+/**
+ * Pago por transferencia o depósito: datos de la cuenta + comprobante. Sirve para packs de tokens
+ * (por defecto) y para órdenes de precompra (`endpoint` + `fields`).
+ */
 export function TokenBankPayment({
   packId,
   packName,
   priceClp,
   bank,
   disabled,
+  endpoint = "/api/crm/finance/bank-purchases",
+  fields,
+  buttonLabel = "Pagar por transferencia",
+  buttonClassName,
+  successMessage = "Recibimos tu comprobante. Acreditaremos los tokens al validar el pago.",
+  defaultOpen = false,
+  onClosed,
 }: {
-  packId: string;
+  packId?: string;
   packName: string;
   priceClp: number;
   bank: Extract<BankInstructions, { available: true }>;
   disabled?: boolean;
+  endpoint?: string;
+  fields?: Record<string, string>;
+  buttonLabel?: string;
+  buttonClassName?: string;
+  successMessage?: string;
+  defaultOpen?: boolean;
+  onClosed?: () => void;
 }) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const [open, setOpenState] = useState(defaultOpen);
+  const setOpen = (next: boolean) => {
+    setOpenState(next);
+    if (!next) onClosed?.();
+  };
   const [saving, setSaving] = useState(false);
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -46,16 +67,17 @@ export function TokenBankPayment({
       toast.error("El comprobante no puede superar 8 MB");
       return;
     }
-    form.set("packId", packId);
+    if (packId) form.set("packId", packId);
+    for (const [key, value] of Object.entries(fields ?? {})) form.set(key, value);
     setSaving(true);
     try {
-      const response = await crmFetch("/api/crm/finance/bank-purchases", { method: "POST", body: form });
+      const response = await crmFetch(endpoint, { method: "POST", body: form });
       const data = (await response.json().catch(() => null)) as { error?: string } | null;
       if (!response.ok) {
         toast.error(data?.error || "No pudimos registrar tu pago");
         return;
       }
-      toast.success("Recibimos tu comprobante. Acreditaremos los tokens al validar el pago.");
+      toast.success(successMessage);
       setOpen(false);
       router.refresh();
     } catch (error) {
@@ -72,9 +94,9 @@ export function TokenBankPayment({
         type="button"
         onClick={() => setOpen(true)}
         disabled={disabled}
-        className="mt-2 w-full rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--card)] px-4 py-2.5 text-sm font-semibold transition hover:bg-[var(--muted)] disabled:cursor-not-allowed disabled:opacity-60"
+        className={buttonClassName ?? "mt-2 w-full rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--card)] px-4 py-2.5 text-sm font-semibold transition hover:bg-[var(--muted)] disabled:cursor-not-allowed disabled:opacity-60"}
       >
-        Pagar por transferencia
+        {buttonLabel}
       </button>
 
       {open && (

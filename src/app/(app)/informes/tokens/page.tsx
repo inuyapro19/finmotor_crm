@@ -6,7 +6,7 @@ import { TokenPackButton } from "@/components/reports/token-pack-button";
 import { TokenPurchaseReturn } from "@/components/reports/token-purchase-return";
 import { EmptyState, Notice, PageHeader, Panel, Pill } from "@/components/ui/primitives";
 import { canWrite, requireCrmSession } from "@/lib/auth/session";
-import { getBankInstructions, getReportWallet, type ReportTokenMovement, type ReportTokenPurchase } from "@/lib/data/crm";
+import { getCrmPaymentMethods, getReportWallet, type ReportTokenMovement, type ReportTokenPurchase } from "@/lib/data/crm";
 import { fmtCLP, fmtDateTime, fmtNumber, fmtPlate } from "@/lib/format";
 
 const MOVEMENT_LABEL: Record<ReportTokenMovement["reason"], string> = {
@@ -32,10 +32,13 @@ export default async function ReportTokensPage({
 }) {
   const sp = await searchParams;
   const session = await requireCrmSession();
-  const [wallet, bank] = await Promise.all([
+  const [wallet, payment] = await Promise.all([
     getReportWallet(session.dealership.id),
-    getBankInstructions(session.dealership.id),
+    getCrmPaymentMethods(session.dealership.id),
   ]);
+  const bank = payment.bank;
+  const mercadoPago = payment.methods.includes("mercadopago");
+  const methodsLabel = [mercadoPago ? "MercadoPago" : null, bank.available ? "transferencia" : null].filter(Boolean).join(" o ");
   const writable = canWrite(session.role);
   const returning = sp.compra && UUID_RE.test(sp.compra) ? sp.compra : null;
   const mpPaymentId = sp.payment_id && /^\d{1,40}$/.test(sp.payment_id) ? sp.payment_id : null;
@@ -45,7 +48,7 @@ export default async function ReportTokensPage({
     <>
       <PageHeader
         title="Tokens de informes"
-        subtitle={`Cada informe Premium usa 2 tokens. Recarga tu saldo con MercadoPago${bank.available ? " o transferencia" : ""}.`}
+        subtitle={`Cada informe Premium usa 2 tokens.${methodsLabel ? ` Recarga tu saldo con ${methodsLabel}.` : " La recarga en línea no está disponible por ahora."}`}
         action={
           <Link
             href="/informes"
@@ -135,7 +138,7 @@ export default async function ReportTokensPage({
                     <p className="mt-1 text-lg font-semibold">{fmtCLP(pack.priceClp)}</p>
                     <p className="mb-4 text-xs text-[var(--muted-foreground)]">{fmtCLP(pack.pricePerTokenClp)} por token</p>
                     <div className="mt-auto">
-                      <TokenPackButton packId={pack.id} disabled={!writable} />
+                      {mercadoPago && <TokenPackButton packId={pack.id} disabled={!writable} />}
                       {bank.available && (
                         <TokenBankPayment packId={pack.id} packName={pack.name} priceClp={pack.priceClp} bank={bank} disabled={!writable} />
                       )}

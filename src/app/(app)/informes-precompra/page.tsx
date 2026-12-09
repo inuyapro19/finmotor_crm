@@ -14,13 +14,14 @@ import { PrepurchasePayButton } from "@/components/reports/prepurchase-pay-butto
 import { PrepurchaseTracking } from "@/components/reports/prepurchase-tracking";
 import { EmptyState, Notice, PageHeader, Panel, Pill, StatCard } from "@/components/ui/primitives";
 import { canWrite, requireCrmSession } from "@/lib/auth/session";
-import { getPrepurchaseReports, type PrepurchaseReport } from "@/lib/data/crm";
+import { getCrmPaymentMethods, getPrepurchaseReports, type PrepurchaseReport } from "@/lib/data/crm";
 import { fmtCLP, fmtDateTime, fmtNumber, fmtPlate } from "@/lib/format";
 
 const ORDER_STATUS = {
   pending_payment: "Pendiente de pago",
   checkout_initializing: "Iniciando pago",
   processing_payment: "Pago en proceso",
+  payment_review: "Transferencia en revisión",
   paid: "Pagado",
   issued: "Informe entregado",
   failed: "Fallido",
@@ -98,14 +99,17 @@ export default async function PrepurchaseReportsPage({
   const filters = await searchParams;
   const session = await requireCrmSession();
   const page = Math.max(1, Number(filters.page) || 1);
-  const result = await getPrepurchaseReports(session.dealership.id, {
-    page,
-    limit: 25,
-    status: validOrderStatus(filters.status),
-    visitStatus: validVisitStatus(filters.visitStatus),
-    from: filters.from,
-    to: filters.to,
-  });
+  const [result, payment] = await Promise.all([
+    getPrepurchaseReports(session.dealership.id, {
+      page,
+      limit: 25,
+      status: validOrderStatus(filters.status),
+      visitStatus: validVisitStatus(filters.visitStatus),
+      from: filters.from,
+      to: filters.to,
+    }),
+    getCrmPaymentMethods(session.dealership.id),
+  ]);
   const summary = result.summary;
   const writable = canWrite(session.role);
   // En vivo mientras haya pagos por confirmar o informes en curso en Todo Garage.
@@ -274,7 +278,7 @@ export default async function PrepurchaseReportsPage({
                         {report.resultAvailable ? (
                           <a href={`/api/crm/reports/${encodeURIComponent(report.id)}/download`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--border)] px-2.5 py-2 font-medium text-[var(--primary)]"><Download className="h-3.5 w-3.5" />Descargar</a>
                         ) : writable && ["pending_payment", "checkout_initializing", "processing_payment"].includes(report.status) ? (
-                          <PrepurchasePayButton reportId={report.id} />
+                          <PrepurchasePayButton reportId={report.id} priceClp={report.priceClp} mercadoPago={payment.methods.includes("mercadopago")} bank={payment.bank} />
                         ) : report.status === "paid" ? (
                           <span className="text-xs text-[var(--muted-foreground)]">Lo emite Todo Garage</span>
                         ) : "—"}
@@ -322,7 +326,7 @@ export default async function PrepurchaseReportsPage({
                   {report.resultAvailable ? (
                     <a href={`/api/crm/reports/${encodeURIComponent(report.id)}/download`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--border)] px-2.5 py-2 text-xs font-medium text-[var(--primary)]"><Download className="h-3.5 w-3.5" />Descargar resultado</a>
                   ) : writable && ["pending_payment", "checkout_initializing", "processing_payment"].includes(report.status) ? (
-                    <PrepurchasePayButton reportId={report.id} />
+                    <PrepurchasePayButton reportId={report.id} priceClp={report.priceClp} mercadoPago={payment.methods.includes("mercadopago")} bank={payment.bank} />
                   ) : report.status === "paid" ? (
                     <span className="text-xs text-[var(--muted-foreground)]">Informe en proceso · lo emite Todo Garage</span>
                   ) : null}
