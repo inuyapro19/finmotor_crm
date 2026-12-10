@@ -29,18 +29,21 @@ function OriginPill({ request }: { request: TransferRequest }) {
 export default async function TransfersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; origin?: string; page?: string; solicitud?: string; payment_id?: string; pago?: string }>;
+  searchParams: Promise<{ estado?: string; origin?: string; page?: string; solicitud?: string; payment_id?: string; pago?: string }>;
 }) {
   const filters = await searchParams;
   const returnId = filters.solicitud && UUID_RE.test(filters.solicitud) ? filters.solicitud : null;
   const mpPaymentId = filters.payment_id && /^\d{1,40}$/.test(filters.payment_id) ? filters.payment_id : null;
   const origin = filters.origin === "web" || filters.origin === "crm" ? filters.origin : undefined;
+  // El filtro se llama `estado` (no `status`): MercadoPago agrega `status=approved` a la URL de
+  // regreso y, con `status`, la página pedía un estado inexistente y fallaba sin confirmar el pago.
+  const estado = filters.estado && filters.estado in TRANSFER_REQUEST_STATUS ? filters.estado : undefined;
   const session = await requireCrmSession();
   const orgId = session.dealership.id;
   const page = Math.max(1, Number(filters.page) || 1);
   const canOperate = canManageTransfers(session.dealership.memberRole);
   const [result, fee, methods, vehicles, acquisitions, leads, legacy] = await Promise.all([
-    getTransferRequests(orgId, { page, limit: 25, status: filters.status, origin }),
+    getTransferRequests(orgId, { page, limit: 25, status: estado, origin }),
     getTransferFee(),
     getCrmPaymentMethods(orgId),
     canOperate ? getVehicles({ limit: 200 }).catch(() => null) : Promise.resolve(null),
@@ -59,7 +62,7 @@ export default async function TransfersPage({
     .filter((l) => l.organizationId === orgId)
     .map((l) => ({ id: l.id, label: `${l.contactName}${l.vehicleLabel ? ` · ${l.vehicleLabel}` : ""}` }));
 
-  const query = (p: number) => `/transferencias?status=${filters.status ?? ""}&origin=${origin ?? ""}&page=${p}`;
+  const query = (p: number) => `/transferencias?estado=${estado ?? ""}&origin=${origin ?? ""}&page=${p}`;
 
   return (
     <>
@@ -92,7 +95,7 @@ export default async function TransfersPage({
       </div>
       <Panel className="mb-4">
         <form action="/transferencias" className="flex flex-col gap-3 p-3 sm:flex-row">
-          <select name="status" defaultValue={filters.status ?? ""} className="flex-1 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--card)] px-3 py-2.5 text-sm">
+          <select name="estado" defaultValue={estado ?? ""} className="flex-1 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--card)] px-3 py-2.5 text-sm">
             <option value="">Todos los estados</option>
             {Object.entries(TRANSFER_REQUEST_STATUS).map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}
           </select>
