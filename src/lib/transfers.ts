@@ -64,3 +64,80 @@ export function transferPaymentError(detail: unknown): string {
   };
   return messages[code] || "No pudimos procesar el pago de la transferencia";
 }
+
+/* ── Solicitud de transferencia simple (mig 0115) ────────────────────────────────────────
+ * La transferencia es un servicio de Finmotor: se registra patente + comprador + vendedor y
+ * se paga (MercadoPago o transferencia bancaria). Al confirmarse el pago, Finmotor avisa a
+ * SPLEC y un ejecutivo coordina documentos y firma. Sin Nexocar, contrato ni cédulas aquí.
+ */
+
+export type TransferParty = {
+  name?: string;
+  rut?: string;
+  email?: string | null;
+  phone?: string | null;
+  address?: string | null;
+  commune?: string | null;
+  type?: "person" | "company";
+};
+
+export type TransferRequestVehicle = {
+  brand?: string;
+  model?: string;
+  year?: number;
+  color?: string;
+  vin?: string;
+  engineNumber?: string;
+  price?: number;
+};
+
+export type TransferRequest = {
+  id: string;
+  folio: string;
+  origin: "web" | "crm";
+  organizationId: string | null;
+  leadId: string | null;
+  leadName: string | null;
+  vehicleId: string | null;
+  plate: string;
+  vehicleLabel: string | null;
+  vehicle: TransferRequestVehicle;
+  buyer: TransferParty;
+  seller: TransferParty;
+  notes: string | null;
+  amountClp: number;
+  status: "pending_payment" | "payment_review" | "paid" | "in_progress" | "completed" | "cancelled";
+  statusLabel: string;
+  statusNote: string | null;
+  paymentMethod: "mercadopago" | "bank_transfer" | null;
+  paidAt: string | null;
+  createdAt: string;
+};
+
+export const TRANSFER_REQUEST_STATUS: Record<TransferRequest["status"], { label: string; variant: PillVariant }> = {
+  pending_payment: { label: "Pendiente de pago", variant: "warn" },
+  payment_review: { label: "Pago en revisión", variant: "info" },
+  paid: { label: "Pagada · Finmotor contactará", variant: "info" },
+  in_progress: { label: "En trámite", variant: "info" },
+  completed: { label: "Completada", variant: "success" },
+  cancelled: { label: "Cancelada", variant: "danger" },
+};
+
+export function transferRequestError(detail: unknown, fallback = "No pudimos procesar la solicitud"): string {
+  const code = typeof detail === "object" && detail ? String((detail as { code?: unknown }).code) : String(detail);
+  const messages: Record<string, string> = {
+    invalid_plate: "Revisa la patente",
+    plate_mismatch: "La patente no corresponde al vehículo seleccionado",
+    party_incomplete: "Completa nombre y RUT válido del comprador y del vendedor",
+    lead_not_found: "La solicitud seleccionada no pertenece a esta automotora",
+    acquisition_not_found: "No encontramos el ingreso seleccionado",
+    organization_out_of_scope: "No tienes acceso a esta automotora",
+    insufficient_transfer_role: "No tienes permiso para solicitar transferencias",
+    payment_method_disabled: "Ese método de pago no está disponible ahora",
+    payment_provider_unavailable: "El pago con MercadoPago no está disponible en este momento",
+    transfer_request_not_payable: "Esta solicitud ya fue pagada",
+    bank_payment_in_review: "Ya enviaste un comprobante; lo estamos revisando",
+    transfer_request_payment_mismatch: "El pago informado no corresponde a esta solicitud",
+  };
+  return messages[code] || fallback;
+}

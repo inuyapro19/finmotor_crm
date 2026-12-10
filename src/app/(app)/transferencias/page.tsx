@@ -1,121 +1,166 @@
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, ArrowRightLeft, Search } from "lucide-react";
 
-import { TransferCreateDialog } from "@/components/transfers/transfer-create-dialog";
-import { TransferPayButton } from "@/components/transfers/transfer-pay-button";
-import { TransferPaymentReturn } from "@/components/transfers/transfer-payment-return";
-import { TransferStatusAction } from "@/components/transfers/transfer-status-action";
+import { TransferRequestDialog } from "@/components/transfers/transfer-request-dialog";
+import { TransferRequestPay } from "@/components/transfers/transfer-request-pay";
+import { TransferRequestReturn } from "@/components/transfers/transfer-request-return";
 import { EmptyState, Notice, PageHeader, Panel, Pill, StatCard } from "@/components/ui/primitives";
 import { canManageTransfers, requireCrmSession } from "@/lib/auth/session";
-import { getAcquisitions, getDealershipTransfers, getLeads, getOrganization, type DealershipTransfer } from "@/lib/data/crm";
+import {
+  getAcquisitions,
+  getCrmPaymentMethods,
+  getDealershipTransfers,
+  getLeads,
+  getTransferFee,
+  getTransferRequests,
+  getVehicles,
+} from "@/lib/data/crm";
 import { fmtCLP, fmtDateTime, fmtNumber, fmtPlate } from "@/lib/format";
-import { TRANSFER_STATUS, transferStatus } from "@/lib/transfers";
+import { TRANSFER_REQUEST_STATUS, transferStatus, type TransferRequest } from "@/lib/transfers";
 
 const UUID_RE = /^[0-9a-f-]{36}$/i;
 
-/** Prepago (mig 0091): el fee se paga por MercadoPago antes de enviar la transferencia. */
-function needsPayment(transfer: DealershipTransfer): boolean {
-  return transfer.paymentRequired && transfer.paymentStatus !== "paid" && !["CANCELLED", "COMPLETED"].includes(transfer.status);
-}
-
-function ServicePaymentLabel({ transfer }: { transfer: DealershipTransfer }) {
-  if (!transfer.paymentRequired) return <span className="text-[10px] text-[var(--muted-foreground)]">Postpago</span>;
-  if (transfer.paymentStatus === "paid") return <span className="text-[10px] font-semibold text-[var(--fm-green-600,#387D09)]">Pagado</span>;
-  return <span className="text-[10px] font-semibold text-[var(--destructive,#b42318)]">Por pagar</span>;
-}
-
-function RowAction({ transfer, canOperate }: { transfer: DealershipTransfer; canOperate: boolean }) {
-  if (!canOperate) return null;
-  if (needsPayment(transfer)) {
-    return (
-      <div className="flex flex-wrap items-center gap-2">
-        <TransferPayButton transferId={transfer.id} amountClp={transfer.serviceFeeClp} />
-        <TransferStatusAction transferId={transfer.id} status={transfer.status} paymentLocked />
-      </div>
-    );
-  }
-  return <TransferStatusAction transferId={transfer.id} status={transfer.status} />;
+function OriginPill({ request }: { request: TransferRequest }) {
+  return request.origin === "web"
+    ? <Pill variant="info">Página web</Pill>
+    : <Pill variant="neutral">CRM</Pill>;
 }
 
 export default async function TransfersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; page?: string; transferencia?: string; pagoTransferencia?: string; payment_id?: string; pago?: string }>;
+  searchParams: Promise<{ status?: string; origin?: string; page?: string; solicitud?: string; payment_id?: string; pago?: string }>;
 }) {
   const filters = await searchParams;
-  const returnTransferId = filters.transferencia && UUID_RE.test(filters.transferencia) ? filters.transferencia : null;
-  const returnPaymentId = filters.pagoTransferencia && UUID_RE.test(filters.pagoTransferencia) ? filters.pagoTransferencia : null;
+  const returnId = filters.solicitud && UUID_RE.test(filters.solicitud) ? filters.solicitud : null;
   const mpPaymentId = filters.payment_id && /^\d{1,40}$/.test(filters.payment_id) ? filters.payment_id : null;
+  const origin = filters.origin === "web" || filters.origin === "crm" ? filters.origin : undefined;
   const session = await requireCrmSession();
+  const orgId = session.dealership.id;
   const page = Math.max(1, Number(filters.page) || 1);
-  const [result, allTransfers, acquisitions, leads, organization] = await Promise.all([
-    getDealershipTransfers(session.dealership.id, { page, limit: 25, status: filters.status }),
-    getDealershipTransfers(session.dealership.id, { page: 1, limit: 200 }),
-    getAcquisitions(),
-    getLeads(session),
-    getOrganization(session.dealership.id),
-  ]);
-  const existing = new Set(allTransfers.transfers.map((transfer) => transfer.acquisitionId));
-  const eligible = acquisitions.filter((item) => item.organizationId === session.dealership.id && ["purchase", "trade_in"].includes(item.kind) && item.status !== "cancelled" && !existing.has(item.id));
-  const scopedLeads = leads.filter((lead) => lead.organizationId === session.dealership.id);
   const canOperate = canManageTransfers(session.dealership.memberRole);
-  const buyerComplete = Boolean(organization?.rut && organization?.legalRepresentative && organization?.legalRepresentativeRut && organization?.address);
+  const [result, fee, methods, vehicles, acquisitions, leads, legacy] = await Promise.all([
+    getTransferRequests(orgId, { page, limit: 25, status: filters.status, origin }),
+    getTransferFee(),
+    getCrmPaymentMethods(orgId),
+    canOperate ? getVehicles({ limit: 200 }).catch(() => null) : Promise.resolve(null),
+    canOperate ? getAcquisitions() : Promise.resolve([]),
+    canOperate ? getLeads(session) : Promise.resolve([]),
+    getDealershipTransfers(orgId, { page: 1, limit: 50 }),
+  ]);
+  const mercadoPago = methods.methods.includes("mercadopago");
+  const stockOptions = (vehicles?.items ?? [])
+    .filter((v) => v.patent && !["SOLD", "sold", "ARCHIVED", "archived"].includes(String(v.status)))
+    .map((v) => ({ id: v.id, label: `${fmtPlate(v.patent)} · ${[v.brand, v.model, v.year].filter(Boolean).join(" ")}` }));
+  const acquisitionOptions = acquisitions
+    .filter((a) => a.organizationId === orgId && ["purchase", "trade_in"].includes(a.kind) && a.status !== "cancelled")
+    .map((a) => ({ id: a.id, label: `${fmtPlate(a.plate)} · ${a.ownerName ?? "Sin dueño"} · ${a.kind === "trade_in" ? "Permuta" : "Compra"}` }));
+  const leadOptions = leads
+    .filter((l) => l.organizationId === orgId)
+    .map((l) => ({ id: l.id, label: `${l.contactName}${l.vehicleLabel ? ` · ${l.vehicleLabel}` : ""}` }));
+
+  const query = (p: number) => `/transferencias?status=${filters.status ?? ""}&origin=${origin ?? ""}&page=${p}`;
 
   return (
     <>
       <PageHeader
         title="Transferencias"
-        subtitle="Ingreso de dominio desde un vendedor particular a la automotora."
-        action={canOperate ? <TransferCreateDialog acquisitions={eligible} leads={scopedLeads} /> : undefined}
+        subtitle={`Servicio de transferencia Finmotor${fee ? ` · ${fmtCLP(fee)} IVA incluido` : ""}. Al confirmarse el pago, un ejecutivo de Finmotor coordina documentos y firma.`}
+        action={
+          canOperate ? (
+            <TransferRequestDialog
+              amountClp={fee}
+              mercadoPago={mercadoPago}
+              bank={methods.bank}
+              vehicles={stockOptions}
+              acquisitions={acquisitionOptions}
+              leads={leadOptions}
+            />
+          ) : undefined
+        }
       />
-      {returnTransferId && returnPaymentId && (
+      {returnId && (
         <div className="mb-4">
-          <TransferPaymentReturn
-            transferId={returnTransferId}
-            transferPaymentId={returnPaymentId}
-            mpPaymentId={mpPaymentId}
-            failed={filters.pago === "fallido"}
-          />
+          <TransferRequestReturn requestId={returnId} mpPaymentId={mpPaymentId} failed={filters.pago === "fallido"} />
         </div>
       )}
-      {!buyerComplete && canOperate && (
-        <div className="mb-4"><Notice tone="warn">Completa los datos del comprador legal en <Link href="/perfil" className="font-semibold underline">Perfil</Link> antes de registrar una transferencia.</Notice></div>
-      )}
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Operaciones" value={fmtNumber(result.summary.total)} />
-        <StatCard label="En proceso" value={fmtNumber(result.summary.inProgress + result.summary.pending)} />
+        <StatCard label="Solicitudes" value={fmtNumber(result.summary.total)} />
+        <StatCard label="Por pagar" value={fmtNumber(result.summary.unpaid)} tone={result.summary.unpaid > 0 ? "alert" : "neutral"} />
+        <StatCard label="En trámite" value={fmtNumber(result.summary.inProgress)} />
         <StatCard label="Completadas" value={fmtNumber(result.summary.completed)} />
-        <StatCard label="Postpago pendiente" value={fmtCLP(result.summary.unbilledAmountClp)} hint={`${fmtNumber(result.summary.unbilledQuantity)} usos`} tone={result.summary.unbilledQuantity > 0 ? "alert" : "neutral"} />
       </div>
       <Panel className="mb-4">
         <form action="/transferencias" className="flex flex-col gap-3 p-3 sm:flex-row">
           <select name="status" defaultValue={filters.status ?? ""} className="flex-1 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--card)] px-3 py-2.5 text-sm">
             <option value="">Todos los estados</option>
-            {Object.entries(TRANSFER_STATUS).map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}
+            {Object.entries(TRANSFER_REQUEST_STATUS).map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+          <select name="origin" defaultValue={origin ?? ""} className="flex-1 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--card)] px-3 py-2.5 text-sm">
+            <option value="">Todos los orígenes</option>
+            <option value="crm">Solicitadas desde el CRM</option>
+            <option value="web">Llegadas desde la página</option>
           </select>
           <button className="flex items-center justify-center gap-1.5 rounded-[var(--radius-md)] bg-[var(--fm-navy)] px-4 py-2.5 text-sm font-medium text-white"><Search className="h-4 w-4" />Filtrar</button>
         </form>
       </Panel>
-      <Panel title="Operaciones de la automotora" subtitle={`${fmtNumber(result.pagination.total)} transferencias`}>
-        {result.transfers.length === 0 ? (
-          <EmptyState icon={<ArrowRightLeft className="h-6 w-6" />} title="No hay transferencias" description="Registra una desde un ingreso de compra directa o permuta." />
+      <Panel title="Solicitudes de transferencia" subtitle={`${fmtNumber(result.pagination.total)} solicitudes`}>
+        {result.requests.length === 0 ? (
+          <EmptyState icon={<ArrowRightLeft className="h-6 w-6" />} title="No hay solicitudes" description="Solicita una desde un auto de tu stock, un ingreso o un lead." />
         ) : (
-          <>
-            <div className="hidden overflow-x-auto lg:block">
-              <table className="w-full min-w-[980px] border-collapse text-left text-xs">
-                <thead className="bg-[var(--muted)]/60 text-[10px] uppercase tracking-wide text-[var(--muted-foreground)]"><tr><th className="px-4 py-3">Vehículo</th><th className="px-3 py-3">Vendedor</th><th className="px-3 py-3">Comprador</th><th className="px-3 py-3">Sucursal / lead</th><th className="px-3 py-3">Estado</th><th className="px-3 py-3 text-right">Servicio</th><th className="px-3 py-3">Creada</th><th className="px-4 py-3" /></tr></thead>
-                <tbody className="divide-y divide-[var(--border)]">{result.transfers.map((transfer) => (
-                  <tr key={transfer.id}><td className="px-4 py-3"><p className="font-mono font-semibold">{fmtPlate(transfer.plate)}</p><p className="text-[var(--muted-foreground)]">{transfer.vehicleLabel || "Vehículo"} · {fmtCLP(transfer.vehicleValueClp)}</p></td><td className="px-3 py-3"><p className="font-medium">{transfer.seller.name || "—"}</p><p className="font-mono text-[var(--muted-foreground)]">{transfer.seller.rut || "—"}</p></td><td className="px-3 py-3"><p className="font-medium">{transfer.buyer.companyName || session.dealership.name}</p><p className="font-mono text-[var(--muted-foreground)]">{transfer.buyer.companyRut || "—"}</p></td><td className="px-3 py-3"><p>{transfer.locationName || "—"}</p><p className="text-[var(--muted-foreground)]">{transfer.leadName || "Sin solicitud"}</p></td><td className="px-3 py-3"><Pill variant={transferStatus(transfer.status).variant}>{transferStatus(transfer.status).label}</Pill></td><td className="px-3 py-3 text-right"><p className="font-mono font-medium">{fmtCLP(transfer.serviceFeeClp)}</p><ServicePaymentLabel transfer={transfer} /></td><td className="px-3 py-3 text-[var(--muted-foreground)]">{fmtDateTime(transfer.createdAt)}</td><td className="px-4 py-3"><RowAction transfer={transfer} canOperate={canOperate} /></td></tr>
-                ))}</tbody>
-              </table>
-            </div>
-            <ul className="divide-y divide-[var(--border)] lg:hidden">{result.transfers.map((transfer) => (
-              <li key={transfer.id} className="space-y-3 p-4"><div className="flex items-start justify-between gap-3"><div><p className="font-mono text-sm font-semibold">{fmtPlate(transfer.plate)}</p><p className="text-xs text-[var(--muted-foreground)]">{transfer.vehicleLabel || "Vehículo"}</p></div><Pill variant={transferStatus(transfer.status).variant}>{transferStatus(transfer.status).label}</Pill></div><div className="grid grid-cols-2 gap-3 text-xs"><div><p className="text-[10px] uppercase text-[var(--muted-foreground)]">Vendedor</p><p>{transfer.seller.name || "—"}</p></div><div><p className="text-[10px] uppercase text-[var(--muted-foreground)]">Sucursal</p><p>{transfer.locationName || "—"}</p></div><div><p className="text-[10px] uppercase text-[var(--muted-foreground)]">Valor vehículo</p><p>{fmtCLP(transfer.vehicleValueClp)}</p></div><div><p className="text-[10px] uppercase text-[var(--muted-foreground)]">Servicio</p><p className="font-semibold">{fmtCLP(transfer.serviceFeeClp)}</p><ServicePaymentLabel transfer={transfer} /></div></div><RowAction transfer={transfer} canOperate={canOperate} /></li>
-            ))}</ul>
-          </>
+          <ul className="divide-y divide-[var(--border)]">
+            {result.requests.map((request) => {
+              const status = TRANSFER_REQUEST_STATUS[request.status] ?? { label: request.statusLabel, variant: "neutral" as const };
+              return (
+                <li key={request.id} className="grid gap-3 p-4 text-xs lg:grid-cols-[1.2fr_1fr_1fr_auto] lg:items-center">
+                  <div>
+                    <p className="flex items-center gap-2"><span className="font-mono text-sm font-semibold">{fmtPlate(request.plate)}</span><OriginPill request={request} /></p>
+                    <p className="text-[var(--muted-foreground)]">{request.vehicleLabel || "Vehículo"} · {request.folio}</p>
+                    <p className="text-[var(--muted-foreground)]">{request.leadName ? `Lead: ${request.leadName} · ` : ""}{fmtDateTime(request.createdAt)}</p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] uppercase text-[var(--muted-foreground)]">Comprador</p>
+                    <p className="font-medium">{request.buyer.name || "—"}</p>
+                    <p className="font-mono text-[var(--muted-foreground)]">{request.buyer.rut || "—"}</p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] uppercase text-[var(--muted-foreground)]">Vendedor</p>
+                    <p className="font-medium">{request.seller.name || "—"}</p>
+                    <p className="font-mono text-[var(--muted-foreground)]">{request.seller.rut || "—"}</p>
+                  </div>
+                  <div className="flex flex-col items-start gap-2 lg:items-end">
+                    <Pill variant={status.variant}>{status.label}</Pill>
+                    <p className="font-mono font-medium">{fmtCLP(request.amountClp)}</p>
+                    {canOperate && request.origin === "crm" && request.status === "pending_payment" && (
+                      <TransferRequestPay requestId={request.id} amountClp={request.amountClp} plate={request.plate} mercadoPago={mercadoPago} bank={methods.bank} />
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
         )}
-        {result.pagination.pages > 1 && <div className="flex items-center justify-between border-t border-[var(--border)] px-4 py-3 text-xs"><Link href={`/transferencias?status=${filters.status ?? ""}&page=${Math.max(1, page - 1)}`} className={page <= 1 ? "pointer-events-none opacity-40" : "flex items-center gap-1"}><ArrowLeft className="h-3.5 w-3.5" />Anterior</Link><span>Página {page} de {result.pagination.pages}</span><Link href={`/transferencias?status=${filters.status ?? ""}&page=${Math.min(result.pagination.pages, page + 1)}`} className={page >= result.pagination.pages ? "pointer-events-none opacity-40" : "flex items-center gap-1"}>Siguiente<ArrowRight className="h-3.5 w-3.5" /></Link></div>}
+        {result.pagination.pages > 1 && (
+          <div className="flex items-center justify-between border-t border-[var(--border)] px-4 py-3 text-xs">
+            <Link href={query(Math.max(1, page - 1))} className={page <= 1 ? "pointer-events-none opacity-40" : "flex items-center gap-1"}><ArrowLeft className="h-3.5 w-3.5" />Anterior</Link>
+            <span>Página {page} de {result.pagination.pages}</span>
+            <Link href={query(Math.min(result.pagination.pages, page + 1))} className={page >= result.pagination.pages ? "pointer-events-none opacity-40" : "flex items-center gap-1"}>Siguiente<ArrowRight className="h-3.5 w-3.5" /></Link>
+          </div>
+        )}
       </Panel>
+      {legacy.transfers.length > 0 && (
+        <Panel className="mt-4" title="Transferencias anteriores" subtitle="Registradas con el flujo anterior (solo consulta)">
+          <div className="mb-2 px-4 pt-2"><Notice>Las nuevas transferencias se solicitan arriba; estas quedan como historial.</Notice></div>
+          <ul className="divide-y divide-[var(--border)]">
+            {legacy.transfers.map((transfer) => (
+              <li key={transfer.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs">
+                <span><span className="font-mono font-semibold">{fmtPlate(transfer.plate)}</span> · {transfer.seller.name || "—"}</span>
+                <span className="flex items-center gap-2"><Pill variant={transferStatus(transfer.status).variant}>{transferStatus(transfer.status).label}</Pill>{fmtDateTime(transfer.createdAt)}</span>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      )}
     </>
   );
 }

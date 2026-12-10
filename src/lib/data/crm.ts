@@ -19,6 +19,7 @@
 import { cache } from "react";
 import { BackendError, backendJson, backendJsonOrNull } from "@/lib/api/client";
 import { type CrmSession } from "@/lib/auth/session";
+import type { TransferRequest } from "@/lib/transfers";
 import {
   fromCrmLead,
   type BackendCrmLead,
@@ -1040,6 +1041,39 @@ export async function getDealershipTransfers(
     summary: { total: 0, pending: 0, inProgress: 0, completed: 0, unbilledQuantity: 0, unbilledAmountClp: 0, totalAmountClp: 0 },
     pagination: { page: options.page ?? 1, limit: options.limit ?? 25, total: 0, pages: 1 },
   };
+}
+
+/** Solicitudes de transferencia simple (mig 0115): de la automotora y las que llegan desde la web. */
+export async function getTransferRequests(
+  organizationId: string,
+  options: { page?: number; limit?: number; status?: string; origin?: "web" | "crm"; leadId?: string } = {},
+) {
+  const params = new URLSearchParams({
+    organizationId,
+    page: String(options.page ?? 1),
+    limit: String(options.limit ?? 25),
+  });
+  if (options.status) params.set("status", options.status);
+  if (options.origin) params.set("origin", options.origin);
+  if (options.leadId) params.set("leadId", options.leadId);
+  const data = await backendJsonOrNull<{
+    ok: boolean;
+    requests: TransferRequest[];
+    summary: { total: number; unpaid: number; inProgress: number; completed: number };
+    pagination: { page: number; limit: number; total: number; pages: number };
+  }>(`/backoffice/transfer-requests?${params.toString()}`);
+  return data ?? {
+    ok: false,
+    requests: [] as TransferRequest[],
+    summary: { total: 0, unpaid: 0, inProgress: 0, completed: 0 },
+    pagination: { page: options.page ?? 1, limit: options.limit ?? 25, total: 0, pages: 1 },
+  };
+}
+
+/** Precio vigente del servicio (IVA incluido), lo fija Finmotor en el backoffice. */
+export async function getTransferFee(): Promise<number | null> {
+  const data = await backendJsonOrNull<{ ok: boolean; amountClp?: number }>("/backoffice/transfer-requests/fee");
+  return typeof data?.amountClp === "number" ? data.amountClp : null;
 }
 
 export type CreditLeadRow = {

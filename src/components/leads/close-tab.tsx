@@ -13,7 +13,7 @@ import { ContractAction } from "@/components/leads/contract-action";
 import { CreditDecision } from "@/components/leads/credit-decision";
 import { PaymentForm } from "@/components/leads/payment-form";
 import { ReportActions } from "@/components/leads/report-actions";
-import { TransferAction } from "@/components/leads/transfer-action";
+import { LeadTransferRequests } from "@/components/leads/lead-transfer-requests";
 import { fmtCLP } from "@/lib/format";
 import { transferStatus } from "@/lib/transfers";
 import type { CreditRequest, SaleTerms } from "@/lib/data/crm";
@@ -144,7 +144,7 @@ export function CloseTab({
       <Step
         number={++step}
         title="Transferencia"
-        subtitle="Cédulas y registro vía Nexocar"
+        subtitle="Servicio Finmotor · un ejecutivo coordina documentos y firma"
         status={
           lead.transferStatus
             ? transferStatus(lead.transferStatus)
@@ -152,7 +152,7 @@ export function CloseTab({
         }
       >
         <div className="p-4">
-          <TransferAction lead={lead} canManageTransfers={canManageTransfers} />
+          <LeadTransferRequests lead={lead} canManageTransfers={canManageTransfers} />
         </div>
       </Step>
 

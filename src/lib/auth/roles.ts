@@ -51,7 +51,7 @@ export function canWrite(role: CrmRole): boolean {
 
 /** Roles técnicos autorizados para iniciar y operar transferencias de dominio. */
 export function canManageTransfers(memberRole: string): boolean {
-  return ["owner", "admin", "manager", "transfer_operator"].includes(
+  return ["owner", "admin", "manager", "salesperson", "transfer_operator"].includes(
     (memberRole || "").toLowerCase(),
   );
 }
