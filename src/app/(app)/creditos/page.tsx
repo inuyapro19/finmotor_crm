@@ -31,7 +31,7 @@ export default async function CreditsPage({
 
   return (
     <>
-      <PageHeader title="Créditos" subtitle="Seguimiento de simulaciones enviadas a evaluación desde los leads." action={canWrite(session.role) ? <QuickCreditButton /> : undefined} />
+      <PageHeader title="Créditos" subtitle="Simula y envía el crédito de un cliente en un paso, y sigue sus respuestas aquí." action={canWrite(session.role) ? <QuickCreditButton primary /> : undefined} />
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="Solicitudes" value={fmtNumber(result.total)} />
         {/* Los dos cuentan sobre la pagina que se esta viendo, no sobre el total: se dice. */}
@@ -54,7 +54,7 @@ export default async function CreditsPage({
       </Panel>
       <Panel title="Solicitudes de financiamiento" subtitle={`${fmtNumber(result.total)} registros`}>
         {result.items.length === 0 ? (
-          <EmptyState icon={<Landmark className="h-6 w-6" />} title="No hay créditos para esta vista" description="Las simulaciones aparecen aquí cuando se envían a evaluación desde un lead." />
+          <EmptyState icon={<Landmark className="h-6 w-6" />} title="No hay créditos para esta vista" description="Usa «Nueva simulación de crédito»: cargas los datos del cliente y la solicitud se crea sola." />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[1050px] border-collapse text-left text-xs">

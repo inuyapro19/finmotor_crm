@@ -49,9 +49,12 @@ function maxBirthDate(): string {
 export function QuickCreditButton({
   vehicle,
   compact = false,
+  primary = false,
 }: {
   vehicle?: QuickCreditVehicle;
   compact?: boolean;
+  /** Botón destacado (cabecera de Créditos). */
+  primary?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -70,10 +73,12 @@ export function QuickCreditButton({
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="inline-flex h-10 items-center gap-2 rounded-lg border border-[var(--border)] bg-white px-3.5 text-sm font-medium transition hover:border-[var(--primary)]"
+          className={primary
+            ? "inline-flex h-10 items-center gap-2 rounded-lg bg-[var(--primary)] px-4 text-sm font-semibold text-white transition hover:bg-[var(--fm-green-700)]"
+            : "inline-flex h-10 items-center gap-2 rounded-lg border border-[var(--border)] bg-white px-3.5 text-sm font-medium transition hover:border-[var(--primary)]"}
         >
           <Banknote className="h-4 w-4" />
-          Simular crédito
+          {primary ? "Nueva simulación de crédito" : "Simular crédito"}
         </button>
       )}
       {open && <QuickCreditDialog vehicle={vehicle} onClose={() => setOpen(false)} />}
