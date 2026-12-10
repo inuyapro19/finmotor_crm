@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRightLeft, Plus } from "lucide-react";
+import { ArrowRightLeft, Loader2, Plus } from "lucide-react";
 import { toast } from "sonner";
 
 import { TransferRequestPay } from "@/components/transfers/transfer-request-pay";
@@ -13,7 +13,13 @@ import { fmtCLP } from "@/lib/format";
 import { formatRut, RUT_ERROR, validateRut } from "@/lib/rut";
 import type { TransferParty, TransferRequest, TransferRequestVehicle } from "@/lib/transfers";
 
-export type TransferSourceOption = { id: string; label: string };
+export type TransferSourceOption = { id: string; label: string; plate?: string | null };
+
+type Lookup = "idle" | "loading" | "stock" | "registry" | "notfound";
+
+function plateKey(value: string | null | undefined) {
+  return String(value ?? "").replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+}
 
 type Source = "stock" | "acquisition" | "lead" | "manual";
 type Party = { name: string; rut: string; email: string; phone: string; type: "person" | "company" };
@@ -32,7 +38,9 @@ function toParty(p?: TransferParty): Party {
 
 /**
  * Nueva solicitud de transferencia (mig 0115). Se puede partir de un auto del stock (venta),
- * de un ingreso (compra o permuta), de un lead, o escribir todo a mano. Los datos sugeridos
+ * de un ingreso (compra o permuta), de un lead, o escribir todo a mano. Al escribir la patente
+ * se busca primero en el stock de la automotora (se vincula la unidad) y, si no está, en el
+ * registro de patentes (precarga marca, modelo, año, color, VIN y motor). Los datos sugeridos
  * se pueden corregir. Registrada la solicitud se paga con MercadoPago o transferencia; al
  * confirmarse el pago Finmotor avisa a SPLEC y un ejecutivo coordina documentos y firma.
  */
@@ -73,6 +81,9 @@ export function TransferRequestDialog({
   const [seller, setSeller] = useState<Party>(EMPTY);
   const [notes, setNotes] = useState("");
   const [created, setCreated] = useState<TransferRequest | null>(null);
+  const [lookup, setLookup] = useState<Lookup>("idle");
+  // Última patente ya resuelta (por prefill o consulta): evita volver a consultarla.
+  const resolved = useRef("");
 
   const reset = () => {
     setSourceId("");
@@ -83,6 +94,8 @@ export function TransferRequestDialog({
     setSeller(EMPTY);
     setNotes("");
     setCreated(null);
+    setLookup("idle");
+    resolved.current = "";
   };
 
   const prefill = async (params: Record<string, string>) => {
@@ -95,6 +108,7 @@ export function TransferRequestDialog({
         return;
       }
       setVehicleId(data.vehicleId ?? null);
+      resolved.current = plateKey(data.plate);
       setPlate(String(data.plate ?? "").toUpperCase());
       setVehicle(data.vehicle ?? {});
       setBuyer(toParty(data.buyer));
@@ -106,6 +120,55 @@ export function TransferRequestDialog({
       setLoadingPrefill(false);
     }
   };
+
+  // Patente escrita a mano → ¿está en el stock de la automotora? Si no, registro de patentes.
+  useEffect(() => {
+    const key = plateKey(plate);
+    if (!open || created || key.length < 5 || key.length > 8 || key === resolved.current) return;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      resolved.current = key;
+      const stock = vehicles.find((option) => plateKey(option.plate) === key);
+      if (stock) {
+        setSource("stock");
+        setSourceId(stock.id);
+        setLookup("stock");
+        // Lo que el usuario ya escribió del comprador no se pisa con el prefill.
+        const typedBuyer = buyer.name.trim() || buyer.rut.trim() ? buyer : null;
+        await prefill({ vehicleId: stock.id, ...(fixedLeadId ? { leadId: fixedLeadId } : {}) });
+        if (typedBuyer) setBuyer(typedBuyer);
+        return;
+      }
+      setLookup("loading");
+      setVehicleId(null);
+      try {
+        const response = await crmFetch(`/api/crm/vehicles/plate-lookup/${encodeURIComponent(key)}`, { cache: "no-store" });
+        const data = await response.json().catch(() => ({}));
+        if (cancelled) return;
+        if (response.ok && data?.status === "success" && data?.vehicle) {
+          const v = data.vehicle as Record<string, string | number | null>;
+          setVehicle({
+            brand: v.brand ? String(v.brand) : undefined,
+            model: v.model ? String(v.model) : undefined,
+            year: v.year ? Number(v.year) : undefined,
+            color: v.color ? String(v.color) : undefined,
+            vin: v.vin ? String(v.vin) : undefined,
+            engineNumber: v.engine ? String(v.engine) : undefined,
+          });
+          setLookup("registry");
+        } else {
+          setLookup("notfound");
+        }
+      } catch {
+        if (!cancelled) setLookup("notfound");
+      }
+    }, 400);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plate, open, created]);
 
   const show = () => {
     reset();
@@ -259,7 +322,22 @@ export function TransferRequestDialog({
           )}
           <div className="mb-4 grid gap-3 sm:grid-cols-4">
             <FormField label="Patente" required>
-              <input className={`${fieldInputClass} font-mono uppercase`} value={plate} maxLength={8} onChange={(e) => setPlate(e.target.value.toUpperCase())} />
+              <div className="relative">
+                <input
+                  className={`${fieldInputClass} font-mono uppercase`}
+                  value={plate}
+                  maxLength={8}
+                  onChange={(e) => {
+                    const next = e.target.value.toUpperCase();
+                    setPlate(next);
+                    if (plateKey(next) !== resolved.current) {
+                      setVehicleId(null);
+                      setLookup("idle");
+                    }
+                  }}
+                />
+                {lookup === "loading" && <Loader2 className="absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-[var(--muted-foreground)]" />}
+              </div>
             </FormField>
             <FormField label="Marca">
               <input className={fieldInputClass} value={vehicle.brand ?? ""} maxLength={80} onChange={(e) => setVehicle({ ...vehicle, brand: e.target.value })} />
@@ -277,6 +355,17 @@ export function TransferRequestDialog({
               />
             </FormField>
           </div>
+          {lookup !== "idle" && lookup !== "loading" && (
+            <p
+              className={`-mt-2 mb-3 text-xs ${lookup === "notfound" ? "text-[var(--fm-badge-warn-fg,#8a6a13)]" : "text-[var(--fm-green-600,#387D09)]"}`}
+            >
+              {lookup === "stock"
+                ? "Unidad de tu stock: vinculada a la solicitud y datos cargados desde la ficha."
+                : lookup === "registry"
+                  ? `Auto fuera de tu stock: datos cargados desde el registro${vehicle.color || vehicle.vin ? ` (${[vehicle.color, vehicle.vin && `VIN ${vehicle.vin}`].filter(Boolean).join(" · ")})` : ""}. Revísalos.`
+                  : "No encontramos datos para esta patente. Completa marca, modelo y año."}
+            </p>
+          )}
           <div className="grid gap-3 sm:grid-cols-2">
             {partyFields("Comprador", buyer, setBuyer)}
             {partyFields("Vendedor", seller, setSeller)}

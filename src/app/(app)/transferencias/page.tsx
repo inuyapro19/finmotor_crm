@@ -51,7 +51,7 @@ export default async function TransfersPage({
   const mercadoPago = methods.methods.includes("mercadopago");
   const stockOptions = (vehicles?.items ?? [])
     .filter((v) => v.patent && !["SOLD", "sold", "ARCHIVED", "archived"].includes(String(v.status)))
-    .map((v) => ({ id: v.id, label: `${fmtPlate(v.patent)} · ${[v.brand, v.model, v.year].filter(Boolean).join(" ")}` }));
+    .map((v) => ({ id: v.id, plate: v.patent, label: `${fmtPlate(v.patent)} · ${[v.brand, v.model, v.year].filter(Boolean).join(" ")}` }));
   const acquisitionOptions = acquisitions
     .filter((a) => a.organizationId === orgId && ["purchase", "trade_in"].includes(a.kind) && a.status !== "cancelled")
     .map((a) => ({ id: a.id, label: `${fmtPlate(a.plate)} · ${a.ownerName ?? "Sin dueño"} · ${a.kind === "trade_in" ? "Permuta" : "Compra"}` }));
