@@ -24,7 +24,10 @@ export function FormDialog({
   onClose,
   onSubmit,
   children,
+  size = "md",
 }: {
+  /** "xl" para formularios de dos columnas (p. ej. el simulador de crédito). */
+  size?: "md" | "xl";
   open: boolean;
   title: string;
   description?: string;
@@ -52,7 +55,7 @@ export function FormDialog({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-[var(--card)] p-5 sm:rounded-2xl"
+        className={clsx("max-h-[90dvh] w-full overflow-y-auto rounded-t-2xl bg-[var(--card)] p-5 sm:rounded-2xl", size === "xl" ? "max-w-4xl" : "max-w-md")}
       >
         <div className="mb-4 flex items-start justify-between gap-3">
           <div className="min-w-0">

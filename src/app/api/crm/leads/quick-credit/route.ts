@@ -41,6 +41,7 @@ export async function POST(request: Request) {
       monthlyIncome: num(body.monthlyIncome),
       termMonths: num(body.termMonths),
       downPayment: num(body.downPayment) ?? 0,
+      price: num(body.price),
       notes: str(body.notes),
     }),
   });
