@@ -8,8 +8,8 @@ import { TransferRequestPay } from "@/components/transfers/transfer-request-pay"
 import { TransferRequestReturnFromUrl } from "@/components/transfers/transfer-request-return";
 import { Pill } from "@/components/ui/primitives";
 import { getCrmPaymentMethods, getTransferFee, getTransferRequests } from "@/lib/data/crm";
-import { fmtCLP, fmtDateTime } from "@/lib/format";
-import { TRANSFER_REQUEST_STATUS } from "@/lib/transfers";
+import { fmtDateTime } from "@/lib/format";
+import { TRANSFER_REQUEST_STATUS, transferFeeLabel } from "@/lib/transfers";
 import type { Lead } from "@/lib/leads";
 
 export async function LeadTransferRequests({ lead, canManageTransfers }: { lead: Lead; canManageTransfers: boolean }) {
@@ -53,7 +53,7 @@ export async function LeadTransferRequests({ lead, canManageTransfers }: { lead:
             triggerLabel={result.requests.length ? "Otra solicitud" : "Solicitar transferencia"}
           />
           <span className="text-xs text-[var(--muted-foreground)]">
-            {fee ? `${fmtCLP(fee)} IVA incluido · ` : ""}MercadoPago o transferencia. Finmotor te contacta al confirmar el pago.
+            {fee ? `${transferFeeLabel(fee)} · ` : ""}MercadoPago o transferencia. Finmotor te contacta al confirmar el pago.
           </span>
         </div>
       ) : (

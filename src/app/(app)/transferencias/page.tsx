@@ -16,7 +16,7 @@ import {
   getVehicles,
 } from "@/lib/data/crm";
 import { fmtCLP, fmtDateTime, fmtNumber, fmtPlate } from "@/lib/format";
-import { TRANSFER_REQUEST_STATUS, transferStatus, type TransferRequest } from "@/lib/transfers";
+import { TRANSFER_REQUEST_STATUS, transferFeeLabel, transferStatus, type TransferRequest } from "@/lib/transfers";
 
 const UUID_RE = /^[0-9a-f-]{36}$/i;
 
@@ -68,7 +68,7 @@ export default async function TransfersPage({
     <>
       <PageHeader
         title="Transferencias"
-        subtitle={`Servicio de transferencia Finmotor${fee ? ` · ${fmtCLP(fee)} IVA incluido` : ""}. Al confirmarse el pago, un ejecutivo de Finmotor coordina documentos y firma.`}
+        subtitle={`Servicio de transferencia Finmotor${fee ? ` · ${transferFeeLabel(fee)}` : ""}. Al confirmarse el pago, un ejecutivo de Finmotor coordina documentos y firma.`}
         action={
           canOperate ? (
             <TransferRequestDialog

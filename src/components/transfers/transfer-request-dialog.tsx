@@ -9,9 +9,8 @@ import { TransferRequestPay } from "@/components/transfers/transfer-request-pay"
 import { FormDialog, FormField, fieldInputClass } from "@/components/ui/form-dialog";
 import { crmErrorMessage, crmFetch } from "@/lib/api/crm-fetch";
 import type { BankInstructions } from "@/lib/data/crm";
-import { fmtCLP } from "@/lib/format";
 import { formatRut, RUT_ERROR, validateRut } from "@/lib/rut";
-import type { TransferParty, TransferRequest, TransferRequestVehicle } from "@/lib/transfers";
+import { transferFeeLabel, type TransferParty, type TransferRequest, type TransferRequestVehicle } from "@/lib/transfers";
 
 export type TransferSourceOption = { id: string; label: string; plate?: string | null };
 
@@ -276,7 +275,7 @@ export function TransferRequestDialog({
       {created ? (
         <FormDialog open={open} title="Solicitud registrada" description={`${created.folio} · Patente ${created.plate}`} submitLabel="Pagar después" onClose={close} onSubmit={close}>
           <p className="mb-3 text-sm">
-            Paga el servicio ({fmtCLP(created.amountClp)}, IVA incluido). Al confirmarse el pago avisamos a Finmotor y un ejecutivo se
+            Paga el servicio ({transferFeeLabel(created.amountClp)}). Al confirmarse el pago avisamos a Finmotor y un ejecutivo se
             pondrá en contacto para coordinar documentos y firma.
           </p>
           <TransferRequestPay requestId={created.id} amountClp={created.amountClp} plate={created.plate} mercadoPago={mercadoPago} bank={bank} backPath={backPath} />
@@ -297,7 +296,7 @@ export function TransferRequestDialog({
             <ArrowRightLeft className="h-5 w-5 text-[var(--primary)]" />
             <div>
               <p className="text-xs font-medium">Servicio de transferencia Finmotor</p>
-              <p className="text-sm font-semibold">{amountClp ? `${fmtCLP(amountClp)} IVA incluido` : "Precio vigente"} · MercadoPago o transferencia</p>
+              <p className="text-sm font-semibold">{amountClp ? transferFeeLabel(amountClp) : "Precio vigente"} · MercadoPago o transferencia</p>
             </div>
           </div>
           {!fixedLeadId && (

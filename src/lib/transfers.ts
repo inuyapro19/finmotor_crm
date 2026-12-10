@@ -49,7 +49,14 @@ export const TRANSFER_PHASE_HINT: Record<TransferPhase, string> = {
 };
 
 /** Fee del servicio de transferencia, pagado por MercadoPago antes de ejecutarla (mig 0091). */
-export const TRANSFER_SERVICE_FEE_CLP = 49_990;
+export const TRANSFER_SERVICE_FEE_CLP = 53_538;
+
+/** "$44.990 + IVA ($53.538)": el precio se publica neto + IVA y se cobra el total. */
+export function transferFeeLabel(totalClp: number): string {
+  const net = Math.round(totalClp / 1.19);
+  const fmt = (n: number) => "$" + n.toLocaleString("es-CL");
+  return `${fmt(net)} + IVA (${fmt(totalClp)})`;
+}
 
 export function transferPaymentError(detail: unknown): string {
   const code = typeof detail === "object" && detail ? String((detail as { code?: unknown }).code) : String(detail);

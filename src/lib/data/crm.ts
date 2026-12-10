@@ -1070,7 +1070,7 @@ export async function getTransferRequests(
   };
 }
 
-/** Precio vigente del servicio (IVA incluido), lo fija Finmotor en el backoffice. */
+/** Total vigente del servicio (neto + IVA, lo que se cobra); lo fija Finmotor en admin → Convenios y tarifas. */
 export async function getTransferFee(): Promise<number | null> {
   const data = await backendJsonOrNull<{ ok: boolean; amountClp?: number }>("/backoffice/transfer-requests/fee");
   return typeof data?.amountClp === "number" ? data.amountClp : null;

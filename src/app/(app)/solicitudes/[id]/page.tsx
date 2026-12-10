@@ -234,7 +234,7 @@ export default async function LeadDetailPage({
                     <ServiceRow
                       icon={<Repeat className="h-4 w-4" />}
                       name="Transferencia"
-                      price="$49.990 IVA incl."
+                      price="$44.990 + IVA"
                       detail="Solicitud simple; Finmotor coordina documentos, firma e inscripción."
                     />
                     <ServiceRow
