@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 
 import { InventoryFilters } from "@/components/stock/inventory-filters";
+import { QuickCreditButton } from "@/components/credit/quick-credit-dialog";
 import { ScrollSyncedTable } from "@/components/stock/scroll-synced-table";
 import { EmptyState, PageHeader, Panel, Pill } from "@/components/ui/primitives";
 import { canWrite, requireCrmSession } from "@/lib/auth/session";
@@ -269,6 +270,7 @@ export default async function VehiclesPage({ searchParams }: { searchParams: Pro
             <a href={exportHref(navigationFilters)} className="inline-flex h-10 items-center gap-2 rounded-lg border border-[var(--border)] bg-white px-3.5 text-sm font-medium transition hover:border-[var(--primary)]">
               <Download className="h-4 w-4 text-[var(--primary)]" />Exportar Excel
             </a>
+            {canEdit && <QuickCreditButton />}
             {canEdit && <Link href="/vehiculos/create" className="inline-flex h-10 items-center gap-2 rounded-lg bg-[var(--primary)] px-3.5 text-sm font-semibold text-white transition hover:bg-[var(--fm-green-700)]"><Plus className="h-4 w-4" />Ingresar vehículo</Link>}
           </div>
         )}
@@ -348,7 +350,7 @@ export default async function VehiclesPage({ searchParams }: { searchParams: Pro
                 <SortableHead column="receivedAt" label="Ingreso" sort={sort} direction={direction} filters={navigationFilters} className="w-[105px] min-w-[105px]" />
                 <SortableHead column="enteredBy" label="Ingresado por" sort={sort} direction={direction} filters={navigationFilters} className="w-[155px] min-w-[155px]" />
                 <th className={`${GRID_HEAD} w-[155px] min-w-[155px]`}>VIN / Chasis</th>
-                <th className={`${GRID_HEAD} sticky right-0 z-30 w-[164px] min-w-[164px] text-center`}>Acciones</th>
+                <th className={`${GRID_HEAD} sticky right-0 z-30 w-[200px] min-w-[200px] text-center`}>Acciones</th>
               </tr>
             </thead>
             <tbody>
@@ -398,6 +400,7 @@ export default async function VehiclesPage({ searchParams }: { searchParams: Pro
                         <a href={marketplaceHref(vehicle)} target="_blank" rel="noopener noreferrer" aria-label={`Ver ficha de ${vehicle.patent} en el marketplace`} title={vehicle.publicationCode ? `Ver ficha ${vehicle.publicationCode} en el marketplace` : "Ver ficha en el marketplace"} className="inline-flex rounded-md border border-[var(--border)] bg-white p-2 hover:border-[var(--primary)]"><ExternalLink className="h-3.5 w-3.5" /></a>
                         {vehicle.acquisitionId && <a href={`/api/crm/acquisitions/${vehicle.acquisitionId}/contract`} target="_blank" rel="noopener noreferrer" aria-label={`Contrato ${vehicle.patent}`} title="Ver contrato" className="inline-flex rounded-md border border-[var(--border)] bg-white p-2 hover:border-[var(--primary)]"><FileText className="h-3.5 w-3.5" /></a>}
                         {vehicle.acquisitionId && <a href={`/api/crm/acquisitions/${vehicle.acquisitionId}/inspection`} target="_blank" rel="noopener noreferrer" aria-label={`Inspección ${vehicle.patent}`} title="Imprimir inspección" className="inline-flex rounded-md border border-[var(--border)] bg-white p-2 hover:border-[var(--primary)]"><ClipboardCheck className="h-3.5 w-3.5" /></a>}
+                        {canEdit && (vehicle.price ?? 0) > 0 && <QuickCreditButton compact vehicle={{ id: vehicle.id, label: [vehicle.brand, vehicle.model].filter(Boolean).join(" ") || "Unidad", patent: vehicle.patent ?? null, price: vehicle.price ?? null }} />}
                         {canEdit && <Link href={`/vehiculos/editar/${vehicle.id}`} aria-label={`Editar ${vehicle.patent}`} title="Editar vehículo" className="inline-flex rounded-md border border-[var(--border)] bg-white p-2 hover:border-[var(--primary)]"><Pencil className="h-3.5 w-3.5" /></Link>}
                       </div>
                     </td>

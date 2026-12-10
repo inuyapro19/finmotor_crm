@@ -4,6 +4,8 @@ import { ArrowLeft, ArrowRight, Landmark } from "lucide-react";
 import { EmptyState, PageHeader, Panel, Pill, StatCard } from "@/components/ui/primitives";
 import { CREDIT_OPEN_STATUSES, creditStatus } from "@/lib/credit";
 import { getCreditLeads } from "@/lib/data/crm";
+import { QuickCreditButton } from "@/components/credit/quick-credit-dialog";
+import { canWrite, requireCrmSession } from "@/lib/auth/session";
 import { fmtCLP, fmtDateTime, fmtNumber, fmtPlate } from "@/lib/format";
 
 function pageHref(status: string | undefined, page: number) {
@@ -18,6 +20,7 @@ export default async function CreditsPage({
   searchParams: Promise<{ status?: string; page?: string }>;
 }) {
   const filters = await searchParams;
+  const session = await requireCrmSession();
   const page = Math.max(1, Number(filters.page) || 1);
   const result = await getCreditLeads({ page, limit: 25, status: filters.status });
   const approved = result.items.filter((item) => ["approved", "disbursed"].includes(item.status)).length;
@@ -28,7 +31,7 @@ export default async function CreditsPage({
 
   return (
     <>
-      <PageHeader title="Créditos" subtitle="Seguimiento de simulaciones enviadas a evaluación desde los leads." />
+      <PageHeader title="Créditos" subtitle="Seguimiento de simulaciones enviadas a evaluación desde los leads." action={canWrite(session.role) ? <QuickCreditButton /> : undefined} />
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="Solicitudes" value={fmtNumber(result.total)} />
         {/* Los dos cuentan sobre la pagina que se esta viendo, no sobre el total: se dice. */}

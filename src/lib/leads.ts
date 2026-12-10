@@ -435,6 +435,7 @@ export const SOURCE_LABEL: Record<string, string> = {
   facebook: "Facebook",
   instagram: "Instagram",
   manual: "Carga manual",
+  credit_simulator: "Simulador de crédito (CRM)",
 };
 
 export function sourceLabel(source: string | null): string {
