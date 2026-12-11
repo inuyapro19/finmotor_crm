@@ -7,6 +7,14 @@ import { crmFetch } from "@/lib/api/crm-fetch";
 import { ConnectionChecks, type ConnectionCheck, type ConnectionResult } from "@/components/organization/connection-checks";
 
 type Provider = "meta" | "kapso";
+type AgentMode = "off" | "lead_only" | "mia";
+
+const AGENT_MODES: { value: AgentMode; label: string; detail: string }[] = [
+  { value: "off", label: "Nadie automático", detail: "Los mensajes quedan guardados; un cliente nuevo no abre lead solo." },
+  { value: "lead_only", label: "Registrar el lead", detail: "Cada cliente nuevo abre un lead asignado a tu equipo; responden tus ejecutivos." },
+  { value: "mia", label: "MIA responde", detail: "MIA conversa con IA usando tu stock y te pasa el cliente cuando pide crédito, visita o una persona." },
+];
+const PAUSES = [15, 30, 60, 120, 240, 480, 1440];
 type WhatsAppState = {
   connected: boolean;
   enabled?: boolean;
@@ -16,6 +24,8 @@ type WhatsAppState = {
   displayPhone?: string | null;
   verifiedName?: string | null;
   tokenLast4?: string | null;
+  agentMode?: AgentMode;
+  agentPauseMinutes?: number;
   lastTest?: { at: string | null; ok: boolean | null; checks: ConnectionCheck[] } | null;
 };
 
@@ -49,6 +59,7 @@ export function WhatsAppChannel() {
   const [showToken, setShowToken] = useState(false);
   const [result, setResult] = useState<ConnectionResult | null>(null);
   const [error, setError] = useState("");
+  const [miaEnabled, setMiaEnabled] = useState(false);
 
   const load = useCallback(async () => {
     const { ok, data } = await call("whatsapp", "GET");
@@ -59,6 +70,7 @@ export function WhatsAppChannel() {
     const channel = data.channel as WhatsAppState;
     setState(channel);
     setWebhookUrl(data.webhookUrl || "");
+    setMiaEnabled(Boolean(data.miaEnabled));
     if (channel.connected) {
       setProvider(channel.provider ?? "meta");
       setPhoneNumberId(channel.phoneNumberId ?? "");
@@ -133,6 +145,14 @@ export function WhatsAppChannel() {
       toast.success("Número desconectado.");
     });
 
+  const saveAgent = (patch: { mode: AgentMode; pauseMinutes?: number }) =>
+    run("agent", async () => {
+      const { ok, data } = await call("whatsapp/agent", "PUT", patch);
+      if (!ok) return setError(data?.error || "No pudimos guardar quién atiende.");
+      setState(data.whatsapp);
+      toast.success("Listo, actualizamos quién atiende tu WhatsApp.");
+    });
+
   if (loading) return <p className="px-4 py-4 text-xs" role="status">Cargando WhatsApp…</p>;
 
   const connected = Boolean(state?.connected);
@@ -171,6 +191,53 @@ export function WhatsAppChannel() {
           </div>
         )}
       </div>
+
+      {connected && !editing && (
+        <div className="space-y-3 rounded-[var(--radius-md)] border border-[var(--border)] p-3">
+          <div>
+            <p className="text-sm font-medium">¿Quién atiende tu WhatsApp?</p>
+            <p className="text-xs text-[var(--muted-foreground)]">Puedes cambiarlo cuando quieras; tus ejecutivos siempre pueden responder desde la ficha del lead.</p>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-3">
+            {AGENT_MODES.map((m) => {
+              const locked = m.value === "mia" && !miaEnabled;
+              const selected = (state?.agentMode ?? "off") === m.value;
+              return (
+                <button
+                  key={m.value}
+                  type="button"
+                  disabled={!!busy || locked}
+                  onClick={() => saveAgent({ mode: m.value })}
+                  aria-pressed={selected}
+                  className={`rounded-[var(--radius-md)] border p-3 text-left text-xs disabled:cursor-not-allowed disabled:opacity-60 ${selected ? "border-[var(--primary)] bg-[var(--accent)]" : "border-[var(--border)]"}`}
+                >
+                  <span className="block text-sm font-medium">
+                    {m.label} {busy === "agent" && selected ? <Loader2 className="inline h-3.5 w-3.5 animate-spin" /> : null}
+                  </span>
+                  <span className="mt-1 block text-[var(--muted-foreground)]">{locked ? "Pide a Finmotor que active MIA para tu automotora." : m.detail}</span>
+                </button>
+              );
+            })}
+          </div>
+          {state?.agentMode === "mia" && (
+            <label className="flex flex-wrap items-center gap-2 text-xs">
+              Si un ejecutivo responde, MIA se calla con ese cliente durante
+              <select
+                className={`${input} w-auto`}
+                disabled={!!busy}
+                value={state?.agentPauseMinutes ?? 120}
+                onChange={(e) => saveAgent({ mode: "mia", pauseMinutes: Number(e.target.value) })}
+              >
+                {PAUSES.map((m) => (
+                  <option key={m} value={m}>
+                    {m < 60 ? `${m} minutos` : m === 1440 ? "1 día" : `${m / 60} ${m === 60 ? "hora" : "horas"}`}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
+      )}
 
       {showForm && (
         <div className="space-y-3 rounded-[var(--radius-md)] border border-[var(--border)] p-3">

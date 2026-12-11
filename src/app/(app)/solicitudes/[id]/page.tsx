@@ -25,6 +25,8 @@ import { TradeInPanel } from "@/components/leads/trade-in-panel";
 import { FinalOfferCard } from "@/components/leads/final-offer-card";
 import { CloseTab } from "@/components/leads/close-tab";
 import { MiaIntelligenceTab } from "@/components/leads/mia-intelligence-tab";
+import { MiaCopilot } from "@/components/leads/mia-copilot";
+import { LeadWhatsApp } from "@/components/leads/lead-whatsapp";
 
 const SLA_VARIANT = { ok: "success", warn: "warn", late: "danger" } as const;
 
@@ -266,6 +268,16 @@ export default async function LeadDetailPage({
                 canWrite={editable}
               />
             ),
+          },
+          {
+            key: "whatsapp",
+            label: "WhatsApp",
+            content: <LeadWhatsApp leadId={lead.id} canWrite={editable} />,
+          },
+          {
+            key: "copiloto",
+            label: "Copiloto MIA",
+            content: <MiaCopilot leadId={lead.id} canWrite={editable} />,
           },
           {
             key: "mia",

@@ -9,7 +9,7 @@ import { canManageTeam, requireCrmApiSession } from "@/lib/auth/session";
 const uuid = "[0-9a-fA-F-]{36}";
 const routes: Record<string, RegExp> = {
   GET: /^whatsapp$/,
-  PUT: /^(whatsapp|(whatsapp|meta|chileautos|mercadolibre|web_propia)\/environment)$/,
+  PUT: /^(whatsapp|whatsapp\/agent|(whatsapp|meta|chileautos|mercadolibre|web_propia)\/environment)$/,
   DELETE: /^whatsapp$/,
   POST: new RegExp(`^(whatsapp/test|mercadolibre/test|chileautos/test|meta/accounts/${uuid}/test)$`),
 };
@@ -27,6 +27,9 @@ const messages: Record<string, string> = {
   demo_external_action_disabled: "En la demo no se conectan servicios externos.",
   insufficient_org_role: "Solo un administrador de la automotora puede gestionar canales.",
   integration_not_enabled: "Esta integración no está habilitada para tu automotora. Pídela a Finmotor.",
+  mia_not_enabled: "MIA no está activa para tu automotora. Pídela a Finmotor.",
+  invalid_agent_mode: "Modo no válido.",
+  whatsapp_channel_not_connected: "Primero conecta tu número de WhatsApp.",
 };
 
 async function proxy(request: Request, context: { params: Promise<{ path: string[] }> }) {
