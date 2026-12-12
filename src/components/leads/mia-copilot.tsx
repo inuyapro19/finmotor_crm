@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { Bot, Loader2, Send, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Panel, Pill } from "@/components/ui/primitives";
@@ -9,7 +9,35 @@ import { fmtDateTime } from "@/lib/format";
 
 type Summary = { summary: string; next_step: string | null; updated_at: string } | null;
 type PendingAction = { id: string; summary: string; confirmLabel: string; status?: "pending" | "working" | "done" | "cancelled" };
-type Turn = { id: string; role: "user" | "mia"; text: string; pending?: PendingAction };
+type Step = { kind: string; text: string };
+type Turn = { id: string; role: "user" | "mia"; text: string; pending?: PendingAction; agent?: string; activity?: Step[] };
+
+const AGENT: Record<string, string> = { crm: "CRM", contenido: "Contenido", vendedor: "Venta", compra: "Compra" };
+
+/** Negrita (**texto**) y listas simples de MIA, sin HTML crudo. */
+function MiaText({ text }: { text: string }) {
+  const lines = text.replace(/\r\n/g, "\n").split("\n");
+  const inline = (t: string, k: string) =>
+    t.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
+      part.startsWith("**") && part.endsWith("**") ? <strong key={`${k}-${i}`}>{part.slice(2, -2)}</strong> : <Fragment key={`${k}-${i}`}>{part}</Fragment>,
+    );
+  return (
+    <div className="space-y-1.5">
+      {lines.map((raw, i) => {
+        const line = raw.trim();
+        if (!line) return null;
+        const item = /^(?:[-*•]|\d+[.)])\s+(.*)$/.exec(line);
+        return item ? (
+          <p key={i} className="flex gap-1.5 pl-1"><span aria-hidden>•</span><span>{inline(item[1], String(i))}</span></p>
+        ) : (
+          <p key={i}>{inline(line, String(i))}</p>
+        );
+      })}
+    </div>
+  );
+}
+
+const storeKey = (leadId: string) => `crm:mia:${leadId}`;
 
 const QUICK = ["Resume este lead", "¿Cuál es el próximo paso?", "Crea una tarea de seguimiento para mañana"];
 
@@ -21,10 +49,36 @@ export function MiaCopilot({ leadId, canWrite }: { leadId: string; canWrite: boo
   const [summary, setSummary] = useState<Summary>(null);
   const [summaryState, setSummaryState] = useState<"loading" | "ok" | "error">("loading");
   const [summaryError, setSummaryError] = useState("");
-  const [turns, setTurns] = useState<Turn[]>([]);
+  const [turns, setTurns] = useState<Turn[]>(() => {
+    // La conversación del lead sobrevive a recargar la página (misma pestaña).
+    if (typeof window === "undefined") return [];
+    try {
+      const saved = JSON.parse(window.sessionStorage.getItem(storeKey(leadId)) || "null");
+      return Array.isArray(saved?.turns) ? saved.turns : [];
+    } catch {
+      return [];
+    }
+  });
   const [text, setText] = useState("");
   const [asking, setAsking] = useState(false);
-  const sessionId = useRef(`crm-${leadId}-${Date.now().toString(36)}`);
+  const sessionId = useRef<string>("");
+  if (!sessionId.current) {
+    let saved = "";
+    try {
+      saved = JSON.parse(typeof window === "undefined" ? "null" : window.sessionStorage.getItem(storeKey(leadId)) || "null")?.sessionId || "";
+    } catch {
+      saved = "";
+    }
+    sessionId.current = saved || `crm-${leadId}-${Date.now().toString(36)}`;
+  }
+
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem(storeKey(leadId), JSON.stringify({ sessionId: sessionId.current, turns: turns.slice(-40) }));
+    } catch {
+      // sin almacenamiento: sigue en memoria
+    }
+  }, [leadId, turns]);
   const url = `/api/crm/leads/${encodeURIComponent(leadId)}/mia`;
 
   useEffect(() => {
@@ -61,7 +115,17 @@ export function MiaCopilot({ leadId, canWrite }: { leadId: string; canWrite: boo
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data?.error || "No pudimos hablar con MIA");
-      setTurns((t) => [...t, { id: data.traceId ?? `m-${Date.now()}`, role: "mia", text: data.reply ?? "", pending: data.pendingAction ? { ...data.pendingAction, status: "pending" } : undefined }]);
+      setTurns((t) => [
+        ...t,
+        {
+          id: data.traceId ?? `m-${Date.now()}`,
+          role: "mia",
+          text: data.reply ?? "",
+          agent: typeof data.agent === "string" ? data.agent : undefined,
+          activity: Array.isArray(data.activity) ? data.activity.filter((a: Step) => a?.kind !== "route" && typeof a?.text === "string").slice(0, 6) : undefined,
+          pending: data.pendingAction ? { ...data.pendingAction, status: "pending" } : undefined,
+        },
+      ]);
     } catch (e) {
       setTurns((t) => [...t, { id: `e-${Date.now()}`, role: "mia", text: e instanceof Error ? e.message : "No pudimos hablar con MIA" }]);
     } finally {
@@ -127,10 +191,17 @@ export function MiaCopilot({ leadId, canWrite }: { leadId: string; canWrite: boo
               <div className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm ${t.role === "user" ? "bg-[#e7edff]" : "bg-[var(--muted)]"}`}>
                 {t.role === "mia" ? (
                   <p className="mb-0.5 flex items-center gap-1 text-[10px] font-semibold uppercase text-[var(--muted-foreground)]">
-                    <Bot className="h-3 w-3" /> MIA
+                    <Bot className="h-3 w-3" /> MIA{t.agent && AGENT[t.agent] ? ` · ${AGENT[t.agent]}` : ""}
                   </p>
                 ) : null}
-                <p className="whitespace-pre-line">{t.text}</p>
+                {t.role === "mia" && t.activity?.length ? (
+                  <ul className="mb-1.5 space-y-0.5 text-[11px] text-[var(--muted-foreground)]">
+                    {t.activity.map((a, i) => (
+                      <li key={i}>✓ {a.text}</li>
+                    ))}
+                  </ul>
+                ) : null}
+                {t.role === "mia" ? <MiaText text={t.text} /> : <p className="whitespace-pre-line">{t.text}</p>}
                 {t.pending ? (
                   <div className="mt-2 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--card)] p-2 text-xs">
                     <p className="mb-2">{t.pending.summary}</p>
