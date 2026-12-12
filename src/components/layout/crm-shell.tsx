@@ -16,6 +16,8 @@
  *   cabecera      → dónde estoy y quién soy (título de sección, avisos, cuenta)
  *   panel derecho → qué está pasando      (bitácora del local, bajo demanda)
  */
+import { CrmMiaWidget } from "@/components/mia/crm-mia-widget";
+import { canWrite } from "@/lib/auth/roles";
 import { useMemo, useCallback, useSyncExternalStore } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -286,6 +288,9 @@ export function CrmShell({
         </header>
 
         <main className="min-w-0 flex-1 px-4 py-5 pb-24 sm:px-6 lg:pb-10">{children}</main>
+
+        {/* MIA en todo el CRM: conversa y ejecuta acciones con confirmación. */}
+        <CrmMiaWidget canWrite={canWrite(user.role)} />
 
         {/* Navegación inferior (móvil) */}
         <nav
