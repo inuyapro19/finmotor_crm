@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Panel, Pill } from "@/components/ui/primitives";
 import { crmFetch } from "@/lib/api/crm-fetch";
 import { fmtDateTime } from "@/lib/format";
+import { LeadGoalPanel, parseLeadGoal, type LeadGoal } from "./lead-goal";
 
 type Summary = { summary: string; next_step: string | null; updated_at: string } | null;
 type PendingAction = { id: string; summary: string; confirmLabel: string; status?: "pending" | "working" | "done" | "cancelled" };
@@ -80,6 +81,25 @@ export function MiaCopilot({ leadId, canWrite }: { leadId: string; canWrite: boo
     }
   }, [leadId, turns]);
   const url = `/api/crm/leads/${encodeURIComponent(leadId)}/mia`;
+  // Objetivo «cerrar la venta» (MIA 2.0): se carga al abrir y se actualiza con cada respuesta.
+  const [goal, setGoal] = useState<LeadGoal | null>(null);
+  useEffect(() => {
+    let alive = true;
+    crmFetch(`${url}/goal`, { cache: "no-store" })
+      .then(async (r) => {
+        const data = await r.json().catch(() => ({}));
+        if (alive && r.ok) setGoal(parseLeadGoal(data?.goal));
+      })
+      .catch(() => null);
+    return () => {
+      alive = false;
+    };
+  }, [url]);
+  // La respuesta de MIA trae el objetivo verificado; conserva "lo que hizo el cliente" si no viene.
+  const applyGoal = (raw: unknown) => {
+    const g = parseLeadGoal(raw);
+    if (g) setGoal((cur) => ({ ...g, customer: g.customer ?? cur?.customer ?? null }));
+  };
 
   useEffect(() => {
     let alive = true;
@@ -115,6 +135,7 @@ export function MiaCopilot({ leadId, canWrite }: { leadId: string; canWrite: boo
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data?.error || "No pudimos hablar con MIA");
+      applyGoal(data.goal);
       setTurns((t) => [
         ...t,
         {
@@ -143,6 +164,7 @@ export function MiaCopilot({ leadId, canWrite }: { leadId: string; canWrite: boo
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data?.error || "No pudimos completar la acción");
       set(decision === "confirm" ? "done" : "cancelled");
+      applyGoal(data.goal);
       if (data.reply) setTurns((t) => [...t, { id: `r-${Date.now()}`, role: "mia", text: data.reply }]);
       if (decision === "confirm") toast.success("Listo. La tarea quedó en el lead.");
     } catch (e) {
@@ -152,6 +174,8 @@ export function MiaCopilot({ leadId, canWrite }: { leadId: string; canWrite: boo
   }
 
   return (
+    <div className="space-y-4">
+    {goal ? <LeadGoalPanel goal={goal} onAsk={(q) => void ask(q)} /> : null}
     <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
       <Panel title="Resumen de MIA" subtitle="Lo arma MIA cuando entra el lead" action={<Sparkles className="h-4 w-4 text-[var(--primary)]" />}>
         <div className="space-y-3 px-4 py-4 text-sm">
@@ -253,6 +277,7 @@ export function MiaCopilot({ leadId, canWrite }: { leadId: string; canWrite: boo
           </button>
         </form>
       </Panel>
+    </div>
     </div>
   );
 }
