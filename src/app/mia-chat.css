@@ -1,0 +1,203 @@
+/* Chat de MIA: mismo diseño que finmotor.cl (copiado de frontend-web/src/app/globals.css). */
+:root {
+  --mia-bg-0: #06090a;
+  --mia-bg-1: #0a1311;
+  --mia-bg-2: #0e1a16;
+  --mia-surface: rgba(255, 255, 255, 0.04);
+  --mia-surface-strong: rgba(255, 255, 255, 0.07);
+  --mia-border: rgba(255, 255, 255, 0.08);
+  --mia-border-strong: rgba(255, 255, 255, 0.14);
+  --mia-fg: #ecf1ef;
+  --mia-fg-muted: #9aa8a3;
+  --mia-fg-subtle: #6a7773;
+  /* Acento verde de marca (lima/verde) sobre fondo oscuro */
+  --mia-emerald-100: #eeffc9;
+  --mia-emerald-300: #d4ff6b;
+  --mia-emerald-400: #c4ff38;
+  --mia-emerald-500: #b3ff00;
+  --mia-emerald-600: #93d400;
+  --mia-emerald-700: #6fa000;
+  --mia-emerald-900: #2b6007;
+  /* "amber" legacy → remapeado a lima/verde (la marca no tiene cálidos) */
+  --mia-amber-400: #c7ff47;
+  --mia-amber-500: #b3ff00;
+  --mia-amber-700: #6fa000;
+}
+
+/* OJO: estas reglas quedan SIN cascade layer (Tailwind v4 aplana el @layer del usuario),
+   así que PISAN a cualquier utilidad Tailwind del mismo elemento sin importar especificidad.
+   Por eso .mia-noise NO declara `position`: cada elemento que la usa trae su propia utilidad
+   (relative/absolute). Declararla aquí pisaba `absolute` del shell fullscreen del chat: el
+   diálogo quedaba en flujo, crecía al alto de la conversación y el input quedaba fuera de
+   pantalla. Misma precaución para `.mia-noise > *`: no poner utilidades de posición en hijos
+   directos del shell. */
+.mia-noise {
+  isolation: isolate;
+}
+.mia-noise::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.06;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.6 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  z-index: 0;
+}
+.mia-noise > * { position: relative; z-index: 1; }
+
+.mia-grain-overlay {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.95' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.5 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+
+.mia-header-grad {
+  background:
+    radial-gradient(ellipse at top right, rgba(179, 255, 0, 0.20), transparent 55%),
+    radial-gradient(ellipse at bottom left, rgba(56, 125, 9, 0.12), transparent 50%),
+    linear-gradient(135deg, var(--mia-bg-0) 0%, var(--mia-bg-1) 55%, #0b2620 100%);
+}
+
+.mia-panel-grad {
+  background:
+    radial-gradient(ellipse at top, rgba(179, 255, 0, 0.06), transparent 45%),
+    linear-gradient(180deg, var(--mia-bg-1) 0%, var(--mia-bg-0) 100%);
+}
+
+.mia-bubble-user {
+  background: linear-gradient(135deg, var(--mia-emerald-600) 0%, var(--mia-emerald-700) 100%);
+  color: #06090a;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.10),
+    0 6px 18px -8px rgba(179, 255, 0, 0.40);
+}
+
+.mia-bubble-assistant {
+  background: var(--mia-surface);
+  border: 1px solid var(--mia-border);
+  color: var(--mia-fg);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.mia-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: var(--mia-surface);
+  border: 1px solid var(--mia-border-strong);
+  color: var(--mia-fg);
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  cursor: pointer;
+  transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+.mia-chip:hover:not(:disabled) {
+  transform: translateY(-1px);
+  background: var(--mia-surface-strong);
+  border-color: rgba(179, 255, 0, 0.40);
+}
+.mia-chip:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.mia-avatar-ring {
+  background: conic-gradient(from 90deg, var(--mia-emerald-500), var(--mia-emerald-300), var(--mia-emerald-500));
+}
+
+@keyframes mia-pulse-ring {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(179, 255, 0, 0.50); }
+  50% { box-shadow: 0 0 0 8px rgba(179, 255, 0, 0); }
+}
+.mia-pulse-ring { animation: mia-pulse-ring 1.8s ease-in-out infinite; }
+
+@keyframes mia-dot {
+  0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
+  40% { transform: scale(1); opacity: 1; }
+}
+.mia-dot { animation: mia-dot 1.2s ease-in-out infinite; }
+.mia-dot-2 { animation-delay: 0.15s; }
+.mia-dot-3 { animation-delay: 0.30s; }
+
+@keyframes mia-bubble-in {
+  from { opacity: 0; transform: translateY(6px) scale(0.98); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+.mia-bubble-in { animation: mia-bubble-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
+@keyframes mia-shimmer-x {
+  0%   { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+.mia-shimmer-text {
+  background: linear-gradient(90deg, var(--mia-fg-muted) 0%, var(--mia-fg) 50%, var(--mia-fg-muted) 100%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: mia-shimmer-x 2.4s linear infinite;
+}
+
+
+/* Todo scroll dentro del chat de MIA (lista, carrusel de autos, tablas, preferencias), en sus
+   tres tamaños: barra fina y oscura, sin flechas ni carril blanco del navegador. */
+/* Chrome/Edge/Safari: pseudo-elementos (sin flechas). Si se declara `scrollbar-color`, Chrome
+   ignora esto y en Windows dibuja flechas: por eso la propiedad estándar va solo para Firefox.
+   `:where()` deja especificidad 0: lo que pida cada componente (p. ej. ocultarla) manda. */
+:where(.mia-panel-grad) ::-webkit-scrollbar { width: 6px; height: 6px; }
+:where(.mia-panel-grad) ::-webkit-scrollbar-track,
+:where(.mia-panel-grad) ::-webkit-scrollbar-corner { background: transparent; }
+:where(.mia-panel-grad) ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+:where(.mia-panel-grad) ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.14); border-radius: 999px; }
+:where(.mia-panel-grad) ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.28); }
+@supports not selector(::-webkit-scrollbar) {
+  :where(.mia-panel-grad, .mia-panel-grad *) {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+  }
+}
+/* Filas de atajos: se deslizan sin barra visible. */
+.mia-noscrollbar { scrollbar-width: none; }
+.mia-noscrollbar::-webkit-scrollbar { display: none; }
+
+/* Markdown prose tuning para mensajes de Mia */
+.mia-prose { font-size: 14px; line-height: 1.6; color: var(--mia-fg); }
+.mia-prose p { margin: 0; }
+.mia-prose p + p { margin-top: 0.6em; }
+.mia-prose strong { color: white; font-weight: 600; }
+.mia-prose em { color: var(--mia-emerald-300); font-style: normal; }
+.mia-prose a {
+  color: var(--mia-emerald-300);
+  text-decoration: underline;
+  text-decoration-color: rgba(179, 255, 0, 0.4);
+  text-underline-offset: 2px;
+}
+.mia-prose a:hover { text-decoration-color: var(--mia-emerald-300); }
+.mia-prose code {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--mia-border);
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 0.88em;
+  font-family: var(--font-geist-mono, ui-monospace, monospace);
+}
+.mia-prose ul, .mia-prose ol { margin: 0.4em 0 0 0; padding-left: 1.1em; }
+.mia-prose li { margin: 0.2em 0; }
+.mia-prose li::marker { color: var(--mia-emerald-300); }
+.mia-prose h1, .mia-prose h2, .mia-prose h3 {
+  font-weight: 600;
+  color: white;
+  margin: 0.4em 0 0.2em;
+  font-size: 15px;
+}
+
+.mia-cursor::after {
+  content: "▍";
+  display: inline-block;
+  color: var(--mia-emerald-300);
+  margin-left: 1px;
+  animation: mia-cursor-blink 1s steps(1) infinite;
+}
+@keyframes mia-cursor-blink {
+  50% { opacity: 0; }
+}
